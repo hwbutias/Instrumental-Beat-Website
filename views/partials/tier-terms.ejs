@@ -1,0 +1,15 @@
+<ul class="checklist">
+  <% tier.fileList.forEach(f => { %><li><%= u.FILE_LABELS[f] || f %></li><% }) %>
+  <li><%= tier.copies_limit === null ? 'Unlimited' : tier.copies_limit.toLocaleString('en-US') %> copies / sales</li>
+  <li><%= tier.streams_limit === null ? 'Unlimited' : tier.streams_limit.toLocaleString('en-US') %> audio streams</li>
+  <li><%= tier.music_videos === null ? 'Unlimited music videos' : tier.music_videos === 0 ? 'No monetized music videos' : tier.music_videos + ' monetized music video' + (tier.music_videos === 1 ? '' : 's') %></li>
+  <li class="<%= tier.radio ? '' : 'no' %>"><%= tier.radio ? 'Radio broadcasting rights' : 'No radio broadcasting' %></li>
+  <li class="<%= tier.live_performances ? '' : 'no' %>"><%= tier.live_performances ? 'For-profit live performances' : 'No for-profit live performances' %></li>
+  <% tier.rightsList.forEach(r => { %><li><%= r %></li><% }) %>
+</ul>
+<% if (tier.restrictionsList.length) { %>
+<p class="terms-sub">Restrictions</p>
+<ul class="checklist restrictions">
+  <% tier.restrictionsList.forEach(r => { %><li class="no"><%= r %></li><% }) %>
+</ul>
+<% } %>

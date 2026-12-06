@@ -1,0 +1,45 @@
+<%- include('_head') %>
+<div class="admin-title"><h1><%= tier ? `Edit ${tier.name}` : 'New license tier' %></h1></div>
+<% if (Object.keys(errors).length) { %>
+<div class="notice notice-error" role="alert" tabindex="-1" data-focus><ul><% Object.values(errors).forEach(m => { %><li><%= m %></li><% }) %></ul></div>
+<% } %>
+<form class="admin-form" method="post" action="<%= tier ? `/admin/licenses/${tier.id}` : '/admin/licenses' %>">
+  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+  <div class="admin-cols">
+    <fieldset class="card stack">
+      <legend class="h3">Basics</legend>
+      <div class="field <%= errors.name ? 'has-error' : '' %>"><label for="t-name">Name</label><input id="t-name" name="name" required value="<%= values.name || '' %>"></div>
+      <div class="field"><label for="t-summary">One-line summary</label><input id="t-summary" name="summary" maxlength="200" value="<%= values.summary || '' %>"></div>
+      <div class="field-row">
+        <div class="field <%= errors.price ? 'has-error' : '' %>"><label for="t-price">Default price (<%= currency %>)</label><input id="t-price" name="price" inputmode="decimal" required value="<%= values.price_input !== undefined ? values.price_input : u.moneyInput(values.price_cents) %>"></div>
+        <div class="field"><label for="t-sort">Display order</label><input id="t-sort" name="sort_order" type="number" value="<%= values.sort_order || 0 %>"></div>
+      </div>
+      <fieldset class="field <%= errors.files ? 'has-error' : '' %>">
+        <legend>Files delivered</legend>
+        <% ['mp3', 'wav', 'stems'].forEach(k => { %>
+          <label class="inline-check"><input type="checkbox" name="file_<%= k %>" value="1" <%= values.fileList.includes(k) ? 'checked' : '' %>> <%= u.FILE_LABELS[k] %></label>
+        <% }) %>
+      </fieldset>
+      <div class="field check"><input id="t-exclusive" type="checkbox" name="exclusive" value="1" <%= values.exclusive ? 'checked' : '' %>><label for="t-exclusive">Exclusive: the beat comes off sale after this license is bought</label></div>
+      <div class="field check"><input id="t-active" type="checkbox" name="active" value="1" <%= values.active ? 'checked' : '' %>><label for="t-active">Active (offered on beats that enable it)</label></div>
+    </fieldset>
+    <fieldset class="card stack">
+      <legend class="h3">Usage limits</legend>
+      <p class="hint">Leave a limit blank for unlimited.</p>
+      <div class="field-row">
+        <div class="field <%= errors.copies_limit ? 'has-error' : '' %>"><label for="t-copies">Copies / sales</label><input id="t-copies" name="copies_limit" type="number" min="0" value="<%= values.copies_limit ?? '' %>"></div>
+        <div class="field <%= errors.streams_limit ? 'has-error' : '' %>"><label for="t-streams">Audio streams</label><input id="t-streams" name="streams_limit" type="number" min="0" value="<%= values.streams_limit ?? '' %>"></div>
+      </div>
+      <div class="field <%= errors.music_videos ? 'has-error' : '' %>"><label for="t-videos">Monetized music videos</label><input id="t-videos" name="music_videos" type="number" min="0" value="<%= values.music_videos ?? '' %>"></div>
+      <div class="field check"><input id="t-radio" type="checkbox" name="radio" value="1" <%= values.radio ? 'checked' : '' %>><label for="t-radio">Radio broadcasting</label></div>
+      <div class="field check"><input id="t-live" type="checkbox" name="live_performances" value="1" <%= values.live_performances ? 'checked' : '' %>><label for="t-live">For-profit live performances</label></div>
+      <div class="field"><label for="t-rights">Other rights (one per line)</label><textarea id="t-rights" name="rights_text" rows="4"><%= values.rights_text || '' %></textarea></div>
+      <div class="field"><label for="t-restr">Restrictions (one per line)</label><p class="hint">Shown to buyers before checkout.</p><textarea id="t-restr" name="restrictions_text" rows="4"><%= values.restrictions_text || '' %></textarea></div>
+    </fieldset>
+  </div>
+  <div class="form-actions"><button class="btn btn-lg" type="submit">Save tier</button> <a class="btn btn-ghost" href="/admin/licenses">Cancel</a></div>
+</form>
+<% if (history.length) { %>
+<section class="card"><h2 class="h3">Change history</h2><%- include('_change-table', { rows: history }) %></section>
+<% } %>
+<%- include('_foot') %>

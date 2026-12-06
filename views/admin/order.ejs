@@ -1,0 +1,55 @@
+<%- include('_head') %>
+<div class="admin-title"><h1>Order <%= order.number %></h1><span class="status status-<%= order.status %>"><%= order.status %></span></div>
+<% if (order.admin_note) { %><div class="notice notice-warn"><p class="pre-line"><%= order.admin_note %></p></div><% } %>
+<div class="admin-cols">
+  <section class="card">
+    <h2 class="h3">Details</h2>
+    <dl class="summary-lines">
+      <div><dt>Buyer</dt><dd><%= order.name %><%= order.artist_name ? ` (${order.artist_name})` : '' %></dd></div>
+      <div><dt>Email</dt><dd><a href="mailto:<%= order.email %>"><%= order.email %></a></dd></div>
+      <div><dt>Country</dt><dd><%= order.country %></dd></div>
+      <div><dt>Beat</dt><dd><a href="/admin/beats/<%= order.beat_id %>"><%= order.beat_title %></a><%= beat && beat.status === 'sold' ? ' (sold)' : '' %></dd></div>
+      <div><dt>License</dt><dd><%= order.license_name %><%= order.license.exclusive ? ' (exclusive)' : '' %></dd></div>
+      <div><dt>Total</dt><dd><%= u.formatMoney(order.price_cents, order.currency) %></dd></div>
+      <div><dt>Created</dt><dd><%= u.formatDate(order.created_at) %></dd></div>
+      <div><dt>Paid</dt><dd><%= order.paid_at ? u.formatDate(order.paid_at) : '—' %></dd></div>
+      <div><dt>Provider</dt><dd><%= order.payment_provider %> <span class="muted small"><%= order.payment_ref || '' %></span></dd></div>
+      <div><dt>Confirmation email</dt><dd><span class="status status-<%= order.delivery_status %>"><%= order.delivery_status.replace('_', ' ') %></span> <%= order.delivered_at ? u.formatDate(order.delivered_at) : '' %></dd></div>
+      <div><dt>Buyer's order page</dt><dd><a href="/orders/<%= order.access_token %>" target="_blank" rel="noopener">Open ↗</a></dd></div>
+    </dl>
+    <% if (order.status === 'paid') { %>
+    <div class="button-row">
+      <form method="post" action="/admin/orders/<%= order.id %>/resend"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="btn btn-sm">Resend confirmation</button></form>
+      <form method="post" action="/admin/orders/<%= order.id %>/regenerate"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="btn btn-ghost btn-sm" data-confirm="Revoke all current links and issue new ones?">Reissue download links</button></form>
+      <form method="post" action="/admin/orders/<%= order.id %>/refund"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="btn btn-ghost btn-sm" data-confirm="Mark as refunded and revoke downloads? Issue the actual refund in your payment provider's dashboard.">Mark refunded</button></form>
+    </div>
+    <% } %>
+  </section>
+  <section class="card">
+    <h2 class="h3">Download links</h2>
+    <% if (links.length) { %>
+    <table class="data compact">
+      <thead><tr><th>File</th><th>Used</th><th>Expires</th><th>State</th><th></th></tr></thead>
+      <tbody>
+      <% links.forEach(l => { %>
+        <tr>
+          <td><%= l.file_kind %></td>
+          <td><%= l.download_count %> / <%= l.max_downloads %></td>
+          <td class="small"><%= u.formatDay(l.expires_at) %></td>
+          <td><span class="status status-<%= l.revoked || l.expired ? 'failed' : 'paid' %>"><%= l.revoked ? 'revoked' : l.expired ? 'expired' : l.exhausted ? 'used up' : 'active' %></span></td>
+          <td><% if (!l.revoked) { %><form method="post" action="/admin/orders/<%= order.id %>/revoke-link"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><input type="hidden" name="link_id" value="<%= l.id %>"><button class="link-btn small" data-confirm="Revoke this link?">Revoke</button></form><% } %></td>
+        </tr>
+      <% }) %>
+      </tbody>
+    </table>
+    <% } else { %><p class="muted">No download links (order not paid).</p><% } %>
+    <h3 class="h4">License snapshot</h3>
+    <pre class="snapshot"><%= JSON.stringify(order.license, null, 2) %></pre>
+    <form class="stack" method="post" action="/admin/orders/<%= order.id %>/note">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <div class="field"><label for="o-note">Internal note</label><textarea id="o-note" name="admin_note" rows="3"><%= order.admin_note %></textarea></div>
+      <button class="btn btn-ghost btn-sm">Save note</button>
+    </form>
+  </section>
+</div>
+<%- include('_foot') %>

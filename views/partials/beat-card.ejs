@@ -1,0 +1,26 @@
+<article class="beat-card">
+  <div class="beat-art">
+    <%- include('artwork', { beat }) %>
+    <%- include('play-button', { beat }) %>
+  </div>
+  <div class="beat-body">
+    <h3 class="beat-title"><a href="/beats/<%= beat.slug %>"><%= beat.title %></a></h3>
+    <p class="beat-producer"><%= beat.producer %></p>
+    <p class="beat-specs">
+      <% if (beat.bpm) { %><span><%= beat.bpm %> BPM</span><% } %>
+      <% if (beat.musical_key) { %><span><%= beat.musical_key %></span><% } %>
+      <% if (beat.genre) { %><span><%= beat.genre %></span><% } %>
+    </p>
+    <% if (beat.tagList.length) { %>
+    <ul class="tags" aria-label="Tags">
+      <% beat.tagList.slice(0, 3).forEach(t => { %><li>#<%= t %></li><% }) %>
+    </ul>
+    <% } %>
+    <div class="beat-foot">
+      <% if (beat.start_price !== null && beat.start_price !== undefined) { %>
+        <span class="price"><span class="muted small">From</span> <%= money(beat.start_price) %></span>
+      <% } %>
+      <a class="btn btn-sm" href="/beats/<%= beat.slug %>" aria-label="License <%= beat.title %>">License</a>
+    </div>
+  </div>
+</article>

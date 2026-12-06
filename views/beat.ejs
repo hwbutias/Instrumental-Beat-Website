@@ -1,0 +1,85 @@
+<%- include('partials/head') %>
+<div class="wrap page">
+  <nav class="crumbs" aria-label="Breadcrumb"><a href="/beats">Beats</a> <span aria-hidden="true">/</span> <span aria-current="page"><%= beat.title %></span></nav>
+  <div class="beat-hero">
+    <div class="beat-art large">
+      <%- include('partials/artwork', { beat, w: 520, eager: true }) %>
+    </div>
+    <div class="beat-hero-copy">
+      <h1><%= beat.title %></h1>
+      <p class="beat-producer lead">by <%= beat.producer %></p>
+      <dl class="spec-list">
+        <% if (beat.bpm) { %><div><dt>Tempo</dt><dd><%= beat.bpm %> BPM</dd></div><% } %>
+        <% if (beat.musical_key) { %><div><dt>Key</dt><dd><%= beat.musical_key %></dd></div><% } %>
+        <% if (beat.genre) { %><div><dt>Genre</dt><dd><a href="/beats?genre=<%= encodeURIComponent(beat.genre) %>"><%= beat.genre %></a></dd></div><% } %>
+        <% if (beat.mood) { %><div><dt>Mood</dt><dd><a href="/beats?mood=<%= encodeURIComponent(beat.mood) %>"><%= beat.mood %></a></dd></div><% } %>
+        <% if (beat.preview_duration) { %><div><dt>Length</dt><dd><%= u.formatDuration(beat.preview_duration) %></dd></div><% } %>
+      </dl>
+      <% if (beat.preview_file) { %>
+      <div class="detail-player">
+        <%- include('partials/play-button', { beat, size: 'large' }) %>
+        <div class="waveform" data-waveform-for="<%= beat.id %>" role="img" aria-label="Waveform of <%= beat.title %> preview">
+          <% beat.waveformData.forEach(v => { %><span data-h="<%= Math.max(6, Math.round(v * 100)) %>"></span><% }) %>
+        </div>
+      </div>
+      <p class="muted small preview-note"><span class="preview-badge">Preview</span> Tagged, compressed preview. Licensed files are untagged and full quality.</p>
+      <% } %>
+      <% if (beat.description) { %><p><%= beat.description %></p><% } %>
+      <% if (beat.tagList.length) { %>
+      <ul class="tags" aria-label="Tags"><% beat.tagList.forEach(t => { %><li><a href="/beats?q=<%= encodeURIComponent(t) %>">#<%= t %></a></li><% }) %></ul>
+      <% } %>
+    </div>
+  </div>
+
+  <section class="licensing" aria-labelledby="licensing-h">
+    <h2 id="licensing-h">Choose a license</h2>
+    <% if (beat.status === 'sold') { %>
+      <div class="notice notice-warn">
+        <h3>Sold exclusively</h3>
+        <p>This beat has been licensed exclusively and is no longer available. Anyone who licensed it before the exclusive sale keeps their rights under their original license terms.</p>
+        <a class="btn" href="/beats">Find another beat</a>
+      </div>
+    <% } else if (!tiers.length) { %>
+      <div class="notice"><p>Licenses for this beat aren't available right now. <a href="/contact">Contact us</a> if you're interested.</p></div>
+    <% } else { %>
+      <form class="license-picker" action="/checkout" method="get">
+        <input type="hidden" name="beat" value="<%= beat.slug %>">
+        <fieldset>
+          <legend class="visually-hidden">License tiers for <%= beat.title %></legend>
+          <div class="tier-grid">
+            <% tiers.forEach(t => { const unavailable = t.missing.length > 0; %>
+            <label class="tier-card tier-option <%= t.exclusive ? 'tier-exclusive' : '' %> <%= unavailable ? 'is-unavailable' : '' %>">
+              <input type="radio" name="license" value="<%= t.id %>" <%= selected === t.id && !unavailable ? 'checked' : '' %> <%= unavailable ? 'disabled' : '' %> required>
+              <span class="tier-head">
+                <span class="tier-name"><%= t.name %><% if (t.exclusive) { %> <span class="badge">Exclusive</span><% } %></span>
+                <span class="tier-price"><%= money(t.effective_price) %></span>
+              </span>
+              <span class="muted small"><%= t.summary %></span>
+              <%- include('partials/tier-terms', { tier: t }) %>
+              <% if (unavailable) { %><span class="small warn-text">Temporarily unavailable</span><% } %>
+            </label>
+            <% }) %>
+          </div>
+        </fieldset>
+        <% if (tiers.some(t => t.exclusive)) { %>
+        <div class="notice">
+          <h3>About exclusive rights</h3>
+          <p>An exclusive license transfers sole licensing rights for this beat to you. After an exclusive sale the beat is taken off sale <%= settings.exclusive_after_sale === 'unlist' ? 'and removed from the catalog' : 'and marked “Sold” on this page' %>. Artists who licensed it non-exclusively before your purchase keep the rights they paid for.</p>
+        </div>
+        <% } %>
+        <div class="license-cta">
+          <p class="muted small">Read the <a href="/licenses">full license terms</a> before buying. All prices are in <%= currency %>. You'll see the total before you pay.</p>
+          <button class="btn btn-lg" type="submit">Continue to checkout</button>
+        </div>
+      </form>
+    <% } %>
+  </section>
+
+  <% if (related.length) { %>
+  <section class="section">
+    <div class="section-head"><h2>You might also like</h2></div>
+    <ul class="beat-grid"><%- include('partials/beat-grid-items', { beats: related }) %></ul>
+  </section>
+  <% } %>
+</div>
+<%- include('partials/foot') %>

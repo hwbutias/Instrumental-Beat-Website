@@ -1,0 +1,11 @@
+<%- include('partials/head') %>
+<div class="wrap page narrow center">
+  <p class="eyebrow">Error <%= status %></p>
+  <h1><%= heading %></h1>
+  <p class="lead"><%= message %></p>
+  <p class="button-row center">
+    <% if (typeof back !== 'undefined' && back) { %><a class="btn" href="<%= back %>">Go back</a><% } %>
+    <a class="btn <%= typeof back !== 'undefined' && back ? 'btn-ghost' : '' %>" href="/beats">Browse beats</a>
+  </p>
+</div>
+<%- include('partials/foot') %>

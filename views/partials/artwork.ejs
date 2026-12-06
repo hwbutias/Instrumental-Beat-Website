@@ -1,0 +1,5 @@
+<% if (beat.artwork) { %>
+<img src="/media/<%= beat.artwork %>" alt="" width="<%= typeof w !== 'undefined' ? w : 400 %>" height="<%= typeof w !== 'undefined' ? w : 400 %>" loading="<%= typeof eager !== 'undefined' ? 'eager' : 'lazy' %>" decoding="async">
+<% } else { %>
+<div class="art-fallback" aria-hidden="true"><%= beat.title.slice(0, 1) %></div>
+<% } %>

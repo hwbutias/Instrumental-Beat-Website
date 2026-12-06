@@ -1,0 +1,62 @@
+<%- include('partials/head') %>
+<div class="wrap page">
+  <div class="page-head">
+    <h1>License terms &amp; FAQ</h1>
+    <p class="lead">Every beat is sold as a license: you get the right to use the instrumental in your music under the terms of the tier you choose. The producer keeps the copyright to the composition unless stated otherwise.</p>
+  </div>
+
+  <section aria-labelledby="compare-h">
+    <h2 id="compare-h">Compare license tiers</h2>
+    <% if (tiers.length) { %>
+    <div class="table-wrap">
+      <table class="compare">
+        <caption class="visually-hidden">License tiers compared</caption>
+        <thead>
+          <tr><th scope="col">What's included</th><% tiers.forEach(t => { %><th scope="col"><%= t.name %><br><span class="muted small">from <%= money(t.price_cents) %></span></th><% }) %></tr>
+        </thead>
+        <tbody>
+          <tr><th scope="row">Files</th><% tiers.forEach(t => { %><td><%= t.fileList.map(f => f.toUpperCase()).join(', ') %></td><% }) %></tr>
+          <tr><th scope="row">Copies / sales</th><% tiers.forEach(t => { %><td><%= t.copies_limit === null ? 'Unlimited' : t.copies_limit.toLocaleString('en-US') %></td><% }) %></tr>
+          <tr><th scope="row">Audio streams</th><% tiers.forEach(t => { %><td><%= t.streams_limit === null ? 'Unlimited' : t.streams_limit.toLocaleString('en-US') %></td><% }) %></tr>
+          <tr><th scope="row">Monetized music videos</th><% tiers.forEach(t => { %><td><%= t.music_videos === null ? 'Unlimited' : t.music_videos %></td><% }) %></tr>
+          <tr><th scope="row">Radio broadcasting</th><% tiers.forEach(t => { %><td><%= t.radio ? 'Yes' : 'No' %></td><% }) %></tr>
+          <tr><th scope="row">For-profit live shows</th><% tiers.forEach(t => { %><td><%= t.live_performances ? 'Yes' : 'No' %></td><% }) %></tr>
+          <tr><th scope="row">Exclusive</th><% tiers.forEach(t => { %><td><%= t.exclusive ? 'Yes: beat comes off sale' : 'No' %></td><% }) %></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="tier-grid">
+      <% tiers.forEach(t => { %>
+      <div class="tier-card <%= t.exclusive ? 'tier-exclusive' : '' %>">
+        <h3><%= t.name %></h3>
+        <p class="muted"><%= t.summary %></p>
+        <%- include('partials/tier-terms', { tier: t }) %>
+      </div>
+      <% }) %>
+    </div>
+    <% } else { %>
+      <div class="empty"><p>License tiers will be published soon.</p></div>
+    <% } %>
+  </section>
+
+  <section class="section faq" aria-labelledby="faq-h">
+    <h2 id="faq-h">Frequently asked questions</h2>
+    <details><summary>What do I actually own when I buy a license?</summary>
+      <p>You own the rights described in your tier to use the beat in your own song. The producer keeps the copyright in the instrumental. Your lyrics, vocals and melody are yours. Non-exclusive licenses can be sold to other artists too.</p></details>
+    <details><summary>Are the previews the same as what I'll download?</summary>
+      <p>No. Previews are compressed and carry an audio tag every few seconds so they can't be used as-is. Purchased files are untagged and full quality in the formats your tier lists.</p></details>
+    <details><summary>How do I get my files?</summary>
+      <p>Right after payment you land on a confirmation page with download links, and we email the same links to you. Links expire after a set time and allow a limited number of downloads, so save your files somewhere safe. If a link stops working, contact us with your order number.</p></details>
+    <details><summary>What happens if the payment fails?</summary>
+      <p>Nothing is released and no license is granted until the payment provider confirms your payment. If it fails you aren't charged and can try again.</p></details>
+    <details><summary>What does “exclusive” mean here?</summary>
+      <p>An exclusive license gives you sole rights to license the beat going forward. Once it's sold the beat comes off sale<%= settings.exclusive_after_sale === 'unlist' ? ' and is removed from the catalog' : ' and its page is marked “Sold”' %>. Artists who bought non-exclusive licenses before that keep the rights they paid for, under their original terms.</p></details>
+    <details><summary>How should I credit the producer?</summary>
+      <p>Credit the producer as “Prod. by <%= settings.producer_name %>” in your title or description wherever the song is published.</p></details>
+    <details><summary>Can I upgrade my license later?</summary>
+      <p>Yes. <a href="/contact">Contact us</a> with your order number and the tier you want, and we'll credit what you've already paid where possible.</p></details>
+    <details><summary>Do you store my card details?</summary>
+      <p>No. Payments are handled by our payment provider. Card details are entered on their secure page and never reach our servers.</p></details>
+  </section>
+</div>
+<%- include('partials/foot') %>

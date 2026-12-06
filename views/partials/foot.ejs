@@ -1,0 +1,48 @@
+  </main>
+  <footer class="site-footer">
+    <div class="wrap footer-inner">
+      <div>
+        <p class="brand footer-brand"><%= siteName %></p>
+        <p class="muted"><%= settings.tagline %></p>
+      </div>
+      <nav aria-label="Footer">
+        <ul class="footer-links">
+          <li><a href="/beats">Beat catalog</a></li>
+          <li><a href="/licenses">License terms &amp; FAQ</a></li>
+          <li><a href="/about">About <%= settings.producer_name %></a></li>
+          <li><a href="/contact">Contact</a></li>
+          <li><a href="/privacy">Privacy policy</a></li>
+          <li><a href="/terms">Terms of service</a></li>
+        </ul>
+      </nav>
+      <p class="muted small">&copy; <%= new Date().getFullYear() %> <%= siteName %>. Previews are tagged and compressed; licensed files are untagged.</p>
+    </div>
+  </footer>
+
+  <section id="player" class="player" aria-label="Audio preview player" hidden>
+    <div class="wrap player-inner">
+      <img class="player-art" alt="" width="48" height="48">
+      <div class="player-meta">
+        <a class="player-title" href="#"></a>
+        <span class="player-sub"><span class="preview-badge">Preview</span> <span class="player-producer"></span></span>
+      </div>
+      <button class="player-toggle icon-btn" type="button" aria-label="Pause preview">
+        <svg class="i-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
+        <svg class="i-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg>
+      </button>
+      <div class="player-progress">
+        <span class="player-time" aria-hidden="true">0:00</span>
+        <input class="player-seek" type="range" min="0" max="100" step="0.1" value="0" aria-label="Seek preview">
+        <span class="player-duration" aria-hidden="true">0:00</span>
+      </div>
+      <label class="player-volume">
+        <span class="visually-hidden">Volume</span>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z"/></svg>
+        <input type="range" min="0" max="1" step="0.05" value="0.9" aria-label="Volume">
+      </label>
+      <a class="btn btn-sm player-license" href="#">License</a>
+    </div>
+  </section>
+  <div id="live" class="visually-hidden" aria-live="polite"></div>
+</body>
+</html>

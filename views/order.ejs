@@ -1,0 +1,75 @@
+<%- include('partials/head') %>
+<div class="wrap page narrow">
+  <% if (order.status === 'paid') { %>
+    <div class="success-head">
+      <svg class="success-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11"/><path d="M7 12.5l3.2 3.2L17 9"/></svg>
+      <div>
+        <h1>You're licensed. Thank you!</h1>
+        <p class="lead">Order <strong><%= order.number %></strong>. A confirmation with these links was sent to <strong><%= order.email %></strong>.</p>
+      </div>
+    </div>
+    <section class="card" aria-labelledby="dl-h">
+      <h2 id="dl-h">Your downloads</h2>
+      <% if (links.length) { %>
+      <ul class="download-list">
+        <% links.forEach(l => { const usable = !l.revoked && !l.expired && !l.exhausted; %>
+        <li>
+          <div>
+            <p class="strong"><%= l.label %></p>
+            <p class="muted small">
+              <% if (l.revoked) { %>Link replaced or revoked<% } else if (l.expired) { %>Expired<% } else if (l.exhausted) { %>Download limit reached<% } else { %>
+                <%= l.max_downloads - l.download_count %> of <%= l.max_downloads %> downloads left · expires <%= u.formatDay(l.expires_at) %>
+              <% } %>
+            </p>
+          </div>
+          <% if (usable) { %><a class="btn" href="/download/<%= l.token %>" download>Download</a><% } %>
+        </li>
+        <% }) %>
+      </ul>
+      <% } else { %>
+        <p>Your files are being prepared. We'll email you as soon as they're ready.</p>
+      <% } %>
+      <p class="muted small">Bookmark this page: it's your private link to your files and license. Lost access? <a href="/contact">Contact us</a> with your order number.</p>
+    </section>
+    <section class="card" aria-labelledby="lic-h">
+      <h2 id="lic-h">Your license</h2>
+      <dl class="summary-lines">
+        <div><dt>Beat</dt><dd><%= order.beat_title %><%= beat ? ` by ${beat.producer}` : '' %></dd></div>
+        <div><dt>License</dt><dd><%= order.license_name %></dd></div>
+        <div><dt>Licensee</dt><dd><%= order.name %><%= order.artist_name ? ` (p/k/a ${order.artist_name})` : '' %></dd></div>
+        <div><dt>Date</dt><dd><%= u.formatDate(order.paid_at) %></dd></div>
+        <div class="total"><dt>Paid</dt><dd><%= u.formatMoney(order.price_cents, order.currency) %></dd></div>
+      </dl>
+      <% const L = order.license; %>
+      <ul class="checklist">
+        <li><%= L.copies_limit === null ? 'Unlimited' : Number(L.copies_limit).toLocaleString('en-US') %> copies / sales</li>
+        <li><%= L.streams_limit === null ? 'Unlimited' : Number(L.streams_limit).toLocaleString('en-US') %> audio streams</li>
+        <li><%= L.music_videos === null ? 'Unlimited music videos' : L.music_videos === 0 ? 'No monetized music videos' : `${L.music_videos} monetized music video${L.music_videos === 1 ? '' : 's'}` %></li>
+        <li class="<%= L.radio ? '' : 'no' %>"><%= L.radio ? 'Radio broadcasting rights' : 'No radio broadcasting' %></li>
+        <li class="<%= L.live_performances ? '' : 'no' %>"><%= L.live_performances ? 'For-profit live performances' : 'No for-profit live performances' %></li>
+        <% (L.rights || []).forEach(r => { %><li><%= r %></li><% }) %>
+        <% (L.restrictions || []).forEach(r => { %><li class="no"><%= r %></li><% }) %>
+      </ul>
+      <p class="muted small">Credit the producer as “Prod. by <%= beat ? beat.producer : settings.producer_name %>”. These are the terms that applied when you bought; later changes to our prices or tiers don't affect your license.</p>
+    </section>
+  <% } else if (order.status === 'pending') { %>
+    <h1>Waiting for payment confirmation</h1>
+    <div class="notice" role="status">
+      <p>We haven't received confirmation of your payment for order <strong><%= order.number %></strong> yet. This usually takes a few seconds.</p>
+      <p>Your downloads appear here and in your email as soon as payment is confirmed. No files are released until then.</p>
+    </div>
+    <p class="button-row"><a class="btn" href="/orders/<%= order.access_token %>">Refresh status</a> <a class="btn btn-ghost" href="/contact">Need help?</a></p>
+  <% } else if (order.status === 'refunded') { %>
+    <h1>Order refunded</h1>
+    <div class="notice"><p>Order <strong><%= order.number %></strong> was refunded, so its license and downloads are no longer active.</p></div>
+  <% } else { %>
+    <h1>Payment <%= order.status === 'failed' ? 'failed' : 'not completed' %></h1>
+    <div class="notice notice-error" role="alert">
+      <p>Order <strong><%= order.number %></strong> was not paid, so no license was granted and no files were released. You have not been charged<%= order.status === 'failed' ? ' (if your bank shows a pending charge, it will drop off automatically)' : '' %>.</p>
+    </div>
+    <% if (beat && beat.status === 'published') { %>
+      <p class="button-row"><a class="btn" href="/checkout?beat=<%= beat.slug %>&license=<%= order.license_id %>">Try again</a> <a class="btn btn-ghost" href="/beats/<%= beat.slug %>">Back to the beat</a></p>
+    <% } %>
+  <% } %>
+</div>
+<%- include('partials/foot') %>

@@ -1,0 +1,46 @@
+<%- include('_head') %>
+<div class="admin-title"><h1>Dashboard</h1>
+  <nav class="seg" aria-label="Time range"><% [7, 30, 90].forEach(d => { %><a href="/admin?days=<%= d %>" <%- days === d ? 'aria-current="true"' : '' %>><%= d %> days</a><% }) %></nav>
+</div>
+<% const fmt = (v, s = '') => v === null || v === undefined ? '—' : `${v}${s}`; %>
+<section aria-labelledby="m-h">
+  <h2 id="m-h" class="h3">Success measures, last <%= days %> days</h2>
+  <dl class="stat-grid">
+    <div><dt>Revenue</dt><dd><%= money(metrics.revenue) %></dd></div>
+    <div><dt>Completed purchases</dt><dd><%= metrics.purchases %></dd></div>
+    <div><dt>Catalog visitors</dt><dd><%= metrics.catalogVisits %></dd></div>
+    <div><dt>Preview starts per catalog visitor</dt><dd><%= fmt(metrics.previewsPerCatalogVisit) %></dd></div>
+    <div><dt>Catalog → detail click-through</dt><dd><%= fmt(metrics.catalogToDetail, '%') %></dd></div>
+    <div><dt>Detail → checkout conversion</dt><dd><%= fmt(metrics.detailToCheckout, '%') %></dd></div>
+    <div><dt>Checkout abandonment</dt><dd><%= fmt(metrics.abandonment, '%') %></dd></div>
+    <div><dt>Download links used</dt><dd><%= fmt(metrics.deliveryRate, '%') %></dd></div>
+    <div><dt>Searches / filter uses</dt><dd><%= metrics.searches %> / <%= metrics.filterUses %></dd></div>
+    <div><dt>Mobile purchase completion</dt><dd><%= fmt(metrics.mobileCompletion, '%') %></dd></div>
+  </dl>
+</section>
+
+<% if (attention.length) { %>
+<section class="notice notice-warn">
+  <h2 class="h3">Orders needing attention</h2>
+  <ul><% attention.forEach(o => { %><li><a href="/admin/orders/<%= o.id %>"><%= o.number %></a>: <%= o.delivery_status !== 'sent' ? `email ${o.delivery_status.replace('_', ' ')}` : '' %> <%= o.admin_note.split('\n')[0] %></li><% }) %></ul>
+</section>
+<% } %>
+
+<div class="admin-cols">
+  <section class="card">
+    <div class="section-head"><h2 class="h3">Recent orders</h2><a href="/admin/orders">All orders →</a></div>
+    <% if (recentOrders.length) { %>
+    <table class="data"><thead><tr><th>Order</th><th>Beat</th><th>Total</th><th>Status</th></tr></thead><tbody>
+      <% recentOrders.forEach(o => { %><tr><td><a href="/admin/orders/<%= o.id %>"><%= o.number %></a></td><td><%= o.beat_title %></td><td><%= u.formatMoney(o.price_cents, o.currency) %></td><td><span class="status status-<%= o.status %>"><%= o.status %></span></td></tr><% }) %>
+    </tbody></table>
+    <% } else { %><p class="muted">No orders yet.</p><% } %>
+  </section>
+  <section class="card">
+    <div class="section-head"><h2 class="h3">Catalog</h2><a href="/admin/beats/new">Add a beat →</a></div>
+    <ul class="inline-stats"><% counts.forEach(c => { %><li><a href="/admin/beats?status=<%= c.status %>"><strong><%= c.n %></strong> <%= c.status %></a></li><% }) %></ul>
+    <h3 class="h4">Most previewed</h3>
+    <ol class="plain-list"><% topBeats.forEach(b => { %><li><a href="/admin/beats/<%= b.id %>"><%= b.title %></a> <span class="muted small"><%= b.plays %> plays · <%= b.sales %> sales</span></li><% }) %></ol>
+    <% if (unread) { %><p><a href="/admin/messages"><%= unread %> unread message<%= unread === 1 ? '' : 's' %> →</a></p><% } %>
+  </section>
+</div>
+<%- include('_foot') %>

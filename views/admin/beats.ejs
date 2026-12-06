@@ -1,0 +1,37 @@
+<%- include('_head') %>
+<div class="admin-title"><h1>Beats</h1><a class="btn" href="/admin/beats/new">Add a beat</a></div>
+<form class="toolbar" method="get" action="/admin/beats">
+  <label class="visually-hidden" for="b-q">Search</label>
+  <input id="b-q" type="search" name="q" value="<%= q %>" placeholder="Search title or producer">
+  <label class="visually-hidden" for="b-status">Status</label>
+  <select id="b-status" name="status">
+    <option value="">All except archived</option>
+    <% ['draft', 'published', 'unpublished', 'sold', 'archived'].forEach(s => { %><option <%= status === s ? 'selected' : '' %>><%= s %></option><% }) %>
+  </select>
+  <button class="btn btn-ghost" type="submit">Filter</button>
+</form>
+<% if (beats.length) { %>
+<div class="table-wrap">
+<table class="data">
+  <thead><tr><th>Beat</th><th>Status</th><th>BPM / key</th><th>Files</th><th>Plays</th><th>Sales</th><th>Updated</th></tr></thead>
+  <tbody>
+  <% beats.forEach(b => { %>
+    <tr>
+      <td class="cell-beat">
+        <% if (b.artwork) { %><img src="/media/<%= b.artwork %>" alt="" width="40" height="40"><% } else { %><span class="thumb-fallback"></span><% } %>
+        <span><a href="/admin/beats/<%= b.id %>"><%= b.title %></a><br><span class="muted small"><%= b.genre %><%= b.featured ? ' · featured' : '' %></span></span>
+      </td>
+      <td><span class="status status-<%= b.status %>"><%= b.status %></span></td>
+      <td><%= b.bpm || '—' %> · <%= b.musical_key || '—' %></td>
+      <td class="small"><%= [b.preview_file && 'preview', b.master_mp3 && 'MP3', b.master_wav && 'WAV', b.stems_zip && 'stems'].filter(Boolean).join(', ') || 'none' %></td>
+      <td><%= b.plays %></td><td><%= b.sales %></td>
+      <td class="small"><%= u.formatDay(b.updated_at) %></td>
+    </tr>
+  <% }) %>
+  </tbody>
+</table>
+</div>
+<% } else { %>
+  <div class="empty"><p>No beats here yet.</p><a class="btn" href="/admin/beats/new">Add your first beat</a></div>
+<% } %>
+<%- include('_foot') %>

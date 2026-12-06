@@ -1,0 +1,33 @@
+<%- include('partials/head') %>
+<div class="wrap page">
+  <div class="about-layout">
+    <div>
+      <p class="eyebrow">Producer profile</p>
+      <h1><%= settings.producer_name %></h1>
+      <p class="lead"><%= settings.tagline %></p>
+      <% settings.producer_bio.split(/\n\s*\n/).forEach(p => { %><p><%= p %></p><% }) %>
+      <dl class="stat-row">
+        <div><dt>Beats in the catalog</dt><dd><%= stats.beats %></dd></div>
+        <div><dt>Delivery</dt><dd>Instant</dd></div>
+        <div><dt>Files</dt><dd>MP3 · WAV · Stems</dd></div>
+      </dl>
+      <p class="button-row"><a class="btn" href="/beats">Browse beats</a> <a class="btn btn-ghost" href="/contact">Get in touch</a></p>
+    </div>
+    <aside class="card">
+      <h2 class="h3">Working together</h2>
+      <ul class="checklist">
+        <li>Every beat is mixed to leave room for vocals</li>
+        <li>Clear license tiers with no hidden terms</li>
+        <li>Untagged files delivered the moment you pay</li>
+        <li>Questions answered within two business days</li>
+      </ul>
+    </aside>
+  </div>
+  <% if (latest.length) { %>
+  <section class="section">
+    <div class="section-head"><h2>Latest from <%= settings.producer_name %></h2><a href="/beats">All beats →</a></div>
+    <ul class="beat-grid"><%- include('partials/beat-grid-items', { beats: latest }) %></ul>
+  </section>
+  <% } %>
+</div>
+<%- include('partials/foot') %>

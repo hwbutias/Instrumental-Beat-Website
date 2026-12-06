@@ -1,0 +1,9 @@
+<% if (beat.preview_file) { %>
+<button type="button" class="play-btn <%= typeof size !== 'undefined' ? size : '' %>" data-play
+  data-id="<%= beat.id %>" data-src="/media/<%= beat.preview_file %>" data-title="<%= beat.title %>"
+  data-producer="<%= beat.producer %>" data-art="<%= beat.artwork ? '/media/' + beat.artwork : '' %>"
+  data-url="/beats/<%= beat.slug %>" aria-pressed="false" aria-label="Play preview of <%= beat.title %>">
+  <svg class="i-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
+  <svg class="i-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg>
+</button>
+<% } %>

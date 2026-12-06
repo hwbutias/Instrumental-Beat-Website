@@ -1,0 +1,7 @@
+<%- include('_head') %>
+<div class="admin-title"><h1>Change log</h1>
+  <nav class="seg" aria-label="Filter"><a href="/admin/changes" <%- !type ? 'aria-current="true"' : '' %>>All</a><% ['beat', 'license', 'order', 'settings'].forEach(t => { %><a href="/admin/changes?type=<%= t %>" <%- type === t ? 'aria-current="true"' : '' %>><%= t %>s</a><% }) %></nav>
+</div>
+<p class="muted">A permanent record of license, price, status and order changes.</p>
+<% if (rows.length) { %><%- include('_change-table', { rows, showEntity: true }) %><% } else { %><div class="empty"><p>No changes recorded yet.</p></div><% } %>
+<%- include('_foot') %>

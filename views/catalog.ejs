@@ -1,0 +1,83 @@
+<%- include('partials/head') %>
+<div class="wrap page">
+  <div class="page-head">
+    <h1>Beat catalog</h1>
+    <p class="muted" role="status"><%= result.total %> <%= result.total === 1 ? 'beat' : 'beats' %><%= filters.q ? ` matching “${filters.q}”` : '' %></p>
+  </div>
+  <div class="catalog-layout">
+<% const activeCount = [filters.genre, filters.mood, filters.key, filters.bpmMin, filters.bpmMax].filter(v => v !== '' && v !== null).length; %>
+    <details class="filter-panel" open data-collapse-mobile>
+    <summary class="btn btn-ghost">Filters &amp; sort<%= activeCount ? ` (${activeCount})` : '' %></summary>
+    <form class="filters" action="/beats" method="get" data-autosubmit aria-label="Filter beats">
+      <div class="field">
+        <label for="f-q">Search</label>
+        <input id="f-q" type="search" name="q" value="<%= filters.q %>" placeholder="Title, producer or tag">
+      </div>
+      <div class="field">
+        <label for="f-genre">Genre</label>
+        <select id="f-genre" name="genre">
+          <option value="">All genres</option>
+          <% facets.genres.forEach(g => { %><option <%= filters.genre.toLowerCase() === g.toLowerCase() ? 'selected' : '' %>><%= g %></option><% }) %>
+        </select>
+      </div>
+      <div class="field">
+        <label for="f-mood">Mood</label>
+        <select id="f-mood" name="mood">
+          <option value="">All moods</option>
+          <% facets.moods.forEach(m => { %><option <%= filters.mood.toLowerCase() === m.toLowerCase() ? 'selected' : '' %>><%= m %></option><% }) %>
+        </select>
+      </div>
+      <fieldset class="field">
+        <legend>Tempo (BPM)</legend>
+        <div class="range-pair">
+          <label class="visually-hidden" for="f-bpm-min">Minimum BPM</label>
+          <input id="f-bpm-min" type="number" name="bpm_min" inputmode="numeric" min="40" max="250" placeholder="Min" value="<%= filters.bpmMin ?? '' %>">
+          <span aria-hidden="true">–</span>
+          <label class="visually-hidden" for="f-bpm-max">Maximum BPM</label>
+          <input id="f-bpm-max" type="number" name="bpm_max" inputmode="numeric" min="40" max="250" placeholder="Max" value="<%= filters.bpmMax ?? '' %>">
+        </div>
+      </fieldset>
+      <div class="field">
+        <label for="f-key">Key</label>
+        <select id="f-key" name="key">
+          <option value="">Any key</option>
+          <% facets.keys.forEach(k => { %><option <%= filters.key === k ? 'selected' : '' %>><%= k %></option><% }) %>
+        </select>
+      </div>
+      <div class="field">
+        <label for="f-sort">Sort by</label>
+        <select id="f-sort" name="sort">
+          <option value="newest" <%= filters.sort === 'newest' ? 'selected' : '' %>>Newest</option>
+          <option value="popular" <%= filters.sort === 'popular' ? 'selected' : '' %>>Most popular</option>
+          <option value="price_asc" <%= filters.sort === 'price_asc' ? 'selected' : '' %>>Price: low to high</option>
+          <option value="price_desc" <%= filters.sort === 'price_desc' ? 'selected' : '' %>>Price: high to low</option>
+        </select>
+      </div>
+      <div class="filter-actions">
+        <button class="btn" type="submit">Apply filters</button>
+        <a class="btn btn-ghost" href="/beats">Clear</a>
+      </div>
+    </form>
+    </details>
+
+    <section aria-label="Results">
+      <% if (result.beats.length) { %>
+        <ul class="beat-grid" id="results"><%- include('partials/beat-grid-items', { beats: result.beats }) %></ul>
+        <nav class="pager" aria-label="Pagination">
+          <% if (result.page > 1) { %><a class="btn btn-ghost" href="/beats<%= qs({ page: result.page - 1 }) %>">← Previous</a><% } %>
+          <span class="muted small">Page <%= result.page %> of <%= result.pages %></span>
+          <% if (result.page < result.pages) { %>
+            <a class="btn" href="/beats<%= qs({ page: result.page + 1 }) %>" data-load-more="/beats<%= qs({ page: result.page + 1, partial: 1 }) %>" data-page="<%= result.page %>" data-pages="<%= result.pages %>">Load more beats</a>
+          <% } %>
+        </nav>
+      <% } else { %>
+        <div class="empty">
+          <h2>No beats match those filters</h2>
+          <p class="muted">Try a wider BPM range, a different genre, or clear the filters.</p>
+          <a class="btn" href="/beats">Clear all filters</a>
+        </div>
+      <% } %>
+    </section>
+  </div>
+</div>
+<%- include('partials/foot') %>

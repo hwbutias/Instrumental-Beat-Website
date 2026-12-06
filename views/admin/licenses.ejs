@@ -1,0 +1,24 @@
+<%- include('_head') %>
+<div class="admin-title"><h1>License tiers</h1><a class="btn" href="/admin/licenses/new">Add a tier</a></div>
+<p class="muted">Tiers define what buyers get. Each beat chooses which tiers it offers and can override the price. Orders keep a snapshot of the terms at the time of purchase, so editing a tier never changes past licenses.</p>
+<% if (tiers.length) { %>
+<div class="table-wrap">
+<table class="data">
+  <thead><tr><th>Name</th><th>Default price</th><th>Files</th><th>Limits</th><th>Exclusive</th><th>Offered on</th><th>Status</th></tr></thead>
+  <tbody>
+  <% tiers.forEach(t => { %>
+    <tr>
+      <td><a href="/admin/licenses/<%= t.id %>"><%= t.name %></a><br><span class="muted small"><%= t.summary %></span></td>
+      <td><%= money(t.price_cents) %></td>
+      <td class="small"><%= t.fileList.join(', ') %></td>
+      <td class="small"><%= t.copies_limit ?? '∞' %> copies · <%= t.streams_limit ?? '∞' %> streams · <%= t.music_videos ?? '∞' %> videos</td>
+      <td><%= t.exclusive ? 'Yes' : 'No' %></td>
+      <td><%= usage[t.id] || 0 %> beats</td>
+      <td><span class="status status-<%= t.active ? 'published' : 'unpublished' %>"><%= t.active ? 'active' : 'inactive' %></span></td>
+    </tr>
+  <% }) %>
+  </tbody>
+</table>
+</div>
+<% } else { %><div class="empty"><p>No license tiers yet.</p><a class="btn" href="/admin/licenses/new">Create your first tier</a></div><% } %>
+<%- include('_foot') %>

@@ -1,0 +1,28 @@
+<%- include('_head') %>
+<div class="admin-title"><h1>Settings</h1></div>
+<div class="admin-cols">
+  <form class="card stack" method="post" action="/admin/settings">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <h2 class="h3">Producer profile</h2>
+    <div class="field <%= errors.producer_name ? 'has-error' : '' %>"><label for="s-name">Producer name</label><input id="s-name" name="producer_name" required value="<%= settings.producer_name %>"><% if (errors.producer_name) { %><p class="error"><%= errors.producer_name %></p><% } %></div>
+    <div class="field"><label for="s-tag">Tagline</label><input id="s-tag" name="tagline" value="<%= settings.tagline %>"></div>
+    <div class="field"><label for="s-bio">Bio</label><p class="hint">Shown on the About page. Separate paragraphs with a blank line.</p><textarea id="s-bio" name="producer_bio" rows="6"><%= settings.producer_bio %></textarea></div>
+    <div class="field <%= errors.contact_email ? 'has-error' : '' %>"><label for="s-email">Contact email</label><p class="hint">Receives contact-form messages; shown to buyers for support.</p><input id="s-email" type="email" name="contact_email" required value="<%= settings.contact_email %>"><% if (errors.contact_email) { %><p class="error"><%= errors.contact_email %></p><% } %></div>
+    <fieldset class="field">
+      <legend>After an exclusive sale</legend>
+      <label class="inline-check"><input type="radio" name="exclusive_after_sale" value="show_sold" <%= settings.exclusive_after_sale !== 'unlist' ? 'checked' : '' %>> Keep the beat page up, marked “Sold”</label>
+      <label class="inline-check"><input type="radio" name="exclusive_after_sale" value="unlist" <%= settings.exclusive_after_sale === 'unlist' ? 'checked' : '' %>> Remove the beat page from the site</label>
+    </fieldset>
+    <button class="btn" type="submit">Save settings</button>
+  </form>
+  <form class="card stack" method="post" action="/admin/settings/password">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <h2 class="h3">Change password</h2>
+    <% if (passwordMessage) { %><div class="notice notice-success" role="status"><p><%= passwordMessage %></p></div><% } %>
+    <div class="field <%= errors.current ? 'has-error' : '' %>"><label for="p-cur">Current password</label><input id="p-cur" type="password" name="current" autocomplete="current-password" required><% if (errors.current) { %><p class="error"><%= errors.current %></p><% } %></div>
+    <div class="field <%= errors.password ? 'has-error' : '' %>"><label for="p-new">New password</label><p class="hint">At least 12 characters.</p><input id="p-new" type="password" name="password" autocomplete="new-password" required minlength="12"><% if (errors.password) { %><p class="error"><%= errors.password %></p><% } %></div>
+    <div class="field <%= errors.confirm ? 'has-error' : '' %>"><label for="p-conf">Confirm new password</label><input id="p-conf" type="password" name="confirm" autocomplete="new-password" required><% if (errors.confirm) { %><p class="error"><%= errors.confirm %></p><% } %></div>
+    <button class="btn btn-ghost" type="submit">Change password</button>
+  </form>
+</div>
+<%- include('_foot') %>

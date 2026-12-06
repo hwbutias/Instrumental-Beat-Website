@@ -1,0 +1,18 @@
+<% const show = (r, v) => v === null || v === undefined ? '—' : (/price/.test(r.field) && /^\d+$/.test(v) ? money(Number(v)) : v); %>
+<div class="table-wrap">
+<table class="data compact">
+  <thead><tr><th>When</th><th>Who</th><% if (typeof showEntity !== 'undefined') { %><th>Item</th><% } %><th>Field</th><th>From</th><th>To</th></tr></thead>
+  <tbody>
+  <% rows.forEach(r => { %>
+    <tr>
+      <td class="small nowrap"><%= u.formatDate(r.created_at) %></td>
+      <td class="small"><%= r.admin_email %></td>
+      <% if (typeof showEntity !== 'undefined') { %><td class="small"><% if (r.entity_type === 'beat') { %><a href="/admin/beats/<%= r.entity_id %>">beat #<%= r.entity_id %></a><% } else if (r.entity_type === 'license') { %><a href="/admin/licenses/<%= r.entity_id %>">license #<%= r.entity_id %></a><% } else if (r.entity_type === 'order') { %><a href="/admin/orders/<%= r.entity_id %>">order #<%= r.entity_id %></a><% } else { %><%= r.entity_type %><% } %></td><% } %>
+      <td><%= r.field %></td>
+      <td class="small"><%= show(r, r.old_value) %></td>
+      <td class="small"><%= show(r, r.new_value) %></td>
+    </tr>
+  <% }) %>
+  </tbody>
+</table>
+</div>

@@ -1,0 +1,76 @@
+<%- include('partials/head') %>
+<section class="hero">
+  <div class="wrap hero-inner">
+    <div class="hero-copy">
+      <p class="eyebrow">Beats by <%= settings.producer_name %></p>
+      <h1>Find the beat that fits your sound.</h1>
+      <p class="lead"><%= settings.tagline %> Preview any track, compare clear license options, and get your files the moment you pay.</p>
+      <form class="hero-search" action="/beats" method="get" role="search">
+        <label class="visually-hidden" for="hero-q">Search beats</label>
+        <input id="hero-q" type="search" name="q" placeholder="Try “drill”, “dark” or a beat title">
+        <button class="btn" type="submit">Search</button>
+      </form>
+      <% if (facets.genres.length) { %>
+      <ul class="chip-row" aria-label="Browse by genre">
+        <% facets.genres.slice(0, 6).forEach(g => { %><li><a class="chip" href="/beats?genre=<%= encodeURIComponent(g) %>"><%= g %></a></li><% }) %>
+      </ul>
+      <% } %>
+    </div>
+    <% if (featured[0]) { const f = featured[0]; %>
+    <div class="hero-feature">
+      <div class="beat-art large">
+        <%- include('partials/artwork', { beat: f, w: 520, eager: true }) %>
+        <%- include('partials/play-button', { beat: f, size: 'large' }) %>
+      </div>
+      <p class="hero-feature-caption"><span class="muted small">Featured</span><br><a href="/beats/<%= f.slug %>"><%= f.title %></a> <span class="muted">· <%= f.bpm %> BPM · <%= f.musical_key %></span></p>
+    </div>
+    <% } %>
+  </div>
+</section>
+
+<% if (featured.length) { %>
+<section class="section">
+  <div class="wrap">
+    <div class="section-head"><h2>Featured beats</h2><a href="/beats?sort=popular">Most popular →</a></div>
+    <ul class="beat-grid"><%- include('partials/beat-grid-items', { beats: featured }) %></ul>
+  </div>
+</section>
+<% } %>
+
+<section class="section">
+  <div class="wrap">
+    <div class="section-head"><h2>Recently added</h2><a href="/beats">Browse all beats →</a></div>
+    <% if (latest.length) { %>
+      <ul class="beat-grid"><%- include('partials/beat-grid-items', { beats: latest }) %></ul>
+    <% } else { %>
+      <div class="empty"><p>New beats are on the way. Check back soon.</p></div>
+    <% } %>
+  </div>
+</section>
+
+<% if (tiers.length) { %>
+<section class="section section-alt">
+  <div class="wrap">
+    <div class="section-head"><h2>Simple, clear licenses</h2><a href="/licenses">Full terms &amp; FAQ →</a></div>
+    <div class="tier-grid">
+      <% tiers.forEach(t => { %>
+      <div class="tier-card <%= t.exclusive ? 'tier-exclusive' : '' %>">
+        <h3><%= t.name %></h3>
+        <p class="tier-price"><span class="muted small">From</span> <%= money(t.price_cents) %></p>
+        <p class="muted"><%= t.summary %></p>
+        <%- include('partials/tier-terms', { tier: t }) %>
+      </div>
+      <% }) %>
+    </div>
+  </div>
+</section>
+<% } %>
+
+<section class="section">
+  <div class="wrap steps">
+    <div><span class="step-n">1</span><h3>Preview</h3><p class="muted">Play any beat while you keep browsing. The player stays with you.</p></div>
+    <div><span class="step-n">2</span><h3>Pick a license</h3><p class="muted">Compare what each tier includes before you pay. No surprises.</p></div>
+    <div><span class="step-n">3</span><h3>Download</h3><p class="muted">Pay securely and get untagged files instantly by link and email.</p></div>
+  </div>
+</section>
+<%- include('partials/foot') %>

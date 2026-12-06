@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="csrf-token" content="<%= csrfToken %>">
+  <title><%= meta.title %></title>
+  <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/css/site.css">
+  <link rel="stylesheet" href="/static/css/admin.css">
+  <script src="/static/js/admin.js" defer></script>
+</head>
+<body class="admin">
+  <a class="skip-link" href="#main">Skip to content</a>
+  <% if (admin) { %>
+  <header class="admin-header">
+    <a class="brand" href="/admin"><%= siteName %> <span class="muted small">Admin</span></a>
+    <nav aria-label="Admin">
+      <% [['', 'Dashboard', 'dashboard'], ['/beats', 'Beats', 'beats'], ['/licenses', 'Licenses', 'licenses'], ['/orders', 'Orders', 'orders'], ['/messages', 'Messages', 'messages'], ['/changes', 'Change log', 'changes'], ['/settings', 'Settings', 'settings']].forEach(([href, label, key]) => { %>
+        <a href="/admin<%= href %>" <%- adminSection === key || (key === 'dashboard' && adminSection === '') ? 'aria-current="page"' : '' %>><%= label %></a>
+      <% }) %>
+    </nav>
+    <div class="admin-user">
+      <a href="/" target="_blank" rel="noopener">View site ↗</a>
+      <form action="/admin/logout" method="post"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="link-btn" type="submit">Sign out</button></form>
+    </div>
+  </header>
+  <% } %>
+  <main id="main" class="admin-main" tabindex="-1">
+    <% if (flash) { %><div class="notice notice-success" role="status"><p><%= flash %></p></div><% } %>

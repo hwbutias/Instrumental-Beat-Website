@@ -1,0 +1,19 @@
+<%- include('partials/head') %>
+<div class="wrap page narrow">
+  <div class="notice notice-warn"><p><strong>Development demo.</strong> This page stands in for the payment provider because Stripe is not configured. It is disabled in production.</p></div>
+  <h1>Demo payment</h1>
+  <dl class="summary-lines">
+    <div><dt>Order</dt><dd><%= order.number %></dd></div>
+    <div><dt>Beat</dt><dd><%= order.beat_title %></dd></div>
+    <div><dt>License</dt><dd><%= order.license_name %></dd></div>
+    <div><dt>Email</dt><dd><%= order.email %></dd></div>
+    <div class="total"><dt>Total</dt><dd><%= u.formatMoney(order.price_cents, order.currency) %></dd></div>
+  </dl>
+  <form method="post" class="button-row">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <button class="btn btn-lg" name="outcome" value="succeed">Simulate successful payment</button>
+    <button class="btn btn-ghost" name="outcome" value="fail">Simulate failed payment</button>
+    <button class="btn btn-ghost" name="outcome" value="cancel">Cancel</button>
+  </form>
+</div>
+<%- include('partials/foot') %>

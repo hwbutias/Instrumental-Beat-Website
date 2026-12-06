@@ -1,0 +1,76 @@
+<%- include('partials/head') %>
+<div class="wrap page narrow">
+  <nav class="crumbs" aria-label="Breadcrumb"><a href="/beats/<%= beat.slug %>"><%= beat.title %></a> <span aria-hidden="true">/</span> <span aria-current="page">Checkout</span></nav>
+  <h1>Checkout</h1>
+  <% if (canceled) { %><div class="notice notice-warn" role="alert"><p>Payment was canceled. You have not been charged. You can try again below.</p></div><% } %>
+  <% if (Object.keys(errors).length) { %>
+  <div class="notice notice-error" role="alert" tabindex="-1" data-focus>
+    <h2 class="h3">Please fix the following</h2>
+    <ul><% Object.entries(errors).forEach(([k, m]) => { %><li><a href="#c-<%= k %>"><%= m %></a></li><% }) %></ul>
+  </div>
+  <% } %>
+  <div class="checkout-layout">
+    <form class="stack" action="/checkout" method="post" novalidate>
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <input type="hidden" name="beat" value="<%= beat.slug %>">
+      <input type="hidden" name="license" value="<%= tier.id %>">
+      <h2 class="h3">Your details</h2>
+      <div class="field <%= errors.email ? 'has-error' : '' %>">
+        <label for="c-email">Email address</label>
+        <p class="hint" id="c-email-hint">We'll send your download links and license here.</p>
+        <input id="c-email" type="email" name="email" autocomplete="email" required value="<%= values.email || '' %>" aria-describedby="c-email-hint<%= errors.email ? ' c-email-err' : '' %>" <%= errors.email ? 'aria-invalid=true' : '' %>>
+        <% if (errors.email) { %><p class="error" id="c-email-err"><%= errors.email %></p><% } %>
+      </div>
+      <div class="field <%= errors.name ? 'has-error' : '' %>">
+        <label for="c-name">Full legal name</label>
+        <p class="hint" id="c-name-hint">The licensee named on your license agreement.</p>
+        <input id="c-name" type="text" name="name" autocomplete="name" required value="<%= values.name || '' %>" aria-describedby="c-name-hint<%= errors.name ? ' c-name-err' : '' %>" <%= errors.name ? 'aria-invalid=true' : '' %>>
+        <% if (errors.name) { %><p class="error" id="c-name-err"><%= errors.name %></p><% } %>
+      </div>
+      <div class="field">
+        <label for="c-artist_name">Artist or stage name <span class="muted">(optional)</span></label>
+        <input id="c-artist_name" type="text" name="artist_name" autocomplete="nickname" value="<%= values.artist_name || '' %>">
+      </div>
+      <div class="field <%= errors.country ? 'has-error' : '' %>">
+        <label for="c-country">Country</label>
+        <input id="c-country" type="text" name="country" autocomplete="country-name" required value="<%= values.country || '' %>" <%= errors.country ? 'aria-invalid=true aria-describedby=c-country-err' : '' %>>
+        <% if (errors.country) { %><p class="error" id="c-country-err"><%= errors.country %></p><% } %>
+      </div>
+      <div class="field check <%= errors.agree ? 'has-error' : '' %>">
+        <input id="c-agree" type="checkbox" name="agree" value="yes" <%= values.agree ? 'checked' : '' %> <%= errors.agree ? 'aria-invalid=true aria-describedby=c-agree-err' : '' %>>
+        <label for="c-agree">I have read and accept the <strong><%= tier.name %></strong> terms listed here and the <a href="/licenses" target="_blank" rel="noopener">license terms</a> and <a href="/terms" target="_blank" rel="noopener">terms of service</a>.</label>
+        <% if (errors.agree) { %><p class="error" id="c-agree-err"><%= errors.agree %></p><% } %>
+      </div>
+      <button class="btn btn-lg" type="submit" data-busy-text="Redirecting to secure payment…">Pay <%= money(tier.effective_price) %> securely</button>
+      <p class="muted small">
+        <% if (demoPayments) { %>
+          <strong>Demo mode:</strong> no real payment provider is configured, so you will see a test payment page.
+        <% } else { %>
+          You'll complete payment on Stripe's secure checkout page. We never see or store your card details.
+        <% } %>
+      </p>
+    </form>
+
+    <aside class="order-summary" aria-labelledby="summary-h">
+      <h2 class="h3" id="summary-h">Order summary</h2>
+      <div class="summary-beat">
+        <div class="beat-art small"><%- include('partials/artwork', { beat, w: 96 }) %></div>
+        <div>
+          <p class="strong"><%= beat.title %></p>
+          <p class="muted small"><%= beat.producer %><%= beat.bpm ? ` · ${beat.bpm} BPM` : '' %><%= beat.musical_key ? ` · ${beat.musical_key}` : '' %></p>
+        </div>
+      </div>
+      <dl class="summary-lines">
+        <div><dt>License</dt><dd><%= tier.name %></dd></div>
+        <div class="total"><dt>Total</dt><dd><%= money(tier.effective_price) %></dd></div>
+      </dl>
+      <h3 class="terms-sub">What you get</h3>
+      <%- include('partials/tier-terms', { tier }) %>
+      <% if (tier.exclusive) { %>
+        <p class="notice small">Exclusive purchase: the beat is taken off sale once your payment completes. Earlier non-exclusive licensees keep their existing rights.</p>
+      <% } %>
+      <a class="small" href="/beats/<%= beat.slug %>?license=<%= tier.id %>">Change license</a>
+    </aside>
+  </div>
+</div>
+<%- include('partials/foot') %>

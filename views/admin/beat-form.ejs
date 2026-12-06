@@ -1,0 +1,103 @@
+<%- include('_head') %>
+<div class="admin-title">
+  <h1><%= beat ? beat.title : 'New beat' %></h1>
+  <% if (beat) { %>
+  <div class="button-row">
+    <span class="status status-<%= beat.status %>"><%= beat.status %></span>
+    <% if (['published', 'sold'].includes(beat.status)) { %><a class="btn btn-ghost btn-sm" href="/beats/<%= beat.slug %>" target="_blank" rel="noopener">View page ↗</a><% } %>
+    <form method="post" action="/admin/beats/<%= beat.id %>/status" class="inline">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <% if (['draft', 'unpublished'].includes(beat.status)) { %><button class="btn btn-sm" name="action" value="publish">Publish</button><% } %>
+      <% if (beat.status === 'published') { %><button class="btn btn-ghost btn-sm" name="action" value="unpublish">Unpublish</button><% } %>
+      <% if (beat.status !== 'archived') { %><button class="btn btn-ghost btn-sm" name="action" value="archive" data-confirm="Archive this beat? It will be hidden from the site and the default admin list.">Archive</button><% } %>
+      <% if (beat.status === 'archived') { %><button class="btn btn-ghost btn-sm" name="action" value="restore">Restore as unpublished</button><% } %>
+    </form>
+  </div>
+  <% } %>
+</div>
+
+<% if (Object.keys(errors).length) { %>
+<div class="notice notice-error" role="alert" tabindex="-1" data-focus><ul><% Object.values(errors).forEach(m => { %><li><%= m %></li><% }) %></ul></div>
+<% } %>
+
+<form class="admin-form" method="post" enctype="multipart/form-data" action="<%= beat ? `/admin/beats/${beat.id}` : '/admin/beats' %>?_csrf=<%= encodeURIComponent(csrfToken) %>" data-upload-form>
+  <div class="admin-cols">
+    <fieldset class="card stack">
+      <legend class="h3">Details</legend>
+      <div class="field <%= errors.title ? 'has-error' : '' %>"><label for="b-title">Title</label><input id="b-title" name="title" required maxlength="120" value="<%= values.title || '' %>"></div>
+      <div class="field <%= errors.producer ? 'has-error' : '' %>"><label for="b-producer">Producer</label><input id="b-producer" name="producer" required value="<%= values.producer || '' %>"></div>
+      <div class="field-row">
+        <div class="field <%= errors.genre ? 'has-error' : '' %>"><label for="b-genre">Genre</label><input id="b-genre" name="genre" list="genre-list" required value="<%= values.genre || '' %>">
+          <datalist id="genre-list"><% facets.genres.forEach(g => { %><option value="<%= g %>"><% }) %></datalist></div>
+        <div class="field"><label for="b-mood">Mood</label><input id="b-mood" name="mood" list="mood-list" value="<%= values.mood || '' %>">
+          <datalist id="mood-list"><% facets.moods.forEach(m => { %><option value="<%= m %>"><% }) %></datalist></div>
+      </div>
+      <div class="field-row">
+        <div class="field <%= errors.bpm ? 'has-error' : '' %>"><label for="b-bpm">BPM</label><input id="b-bpm" name="bpm" type="number" min="40" max="250" value="<%= values.bpm || '' %>"></div>
+        <div class="field"><label for="b-key">Key</label>
+          <select id="b-key" name="musical_key"><option value="">Not set</option><% keys.forEach(k => { %><option <%= values.musical_key === k ? 'selected' : '' %>><%= k %></option><% }) %></select></div>
+      </div>
+      <div class="field"><label for="b-tags">Tags</label><p class="hint">Comma separated, up to 12. Used in search.</p><input id="b-tags" name="tags" value="<%= (values.tags || '').split(',').join(', ') %>"></div>
+      <div class="field"><label for="b-desc">Description</label><textarea id="b-desc" name="description" rows="4"><%= values.description || '' %></textarea></div>
+      <div class="field check"><input id="b-featured" type="checkbox" name="featured" value="1" <%= values.featured ? 'checked' : '' %>><label for="b-featured">Feature on the home page</label></div>
+    </fieldset>
+
+    <div class="stack">
+      <fieldset class="card stack">
+        <legend class="h3">Files</legend>
+        <% if (errors.upload) { %><p class="error"><%= errors.upload %></p><% } %>
+        <div class="field">
+          <label for="b-audio">Master audio (WAV, AIFF, FLAC or MP3)</label>
+          <p class="hint">Upload the untagged master. A WAV gives buyers both WAV and 320 kbps MP3; an MP3 gives MP3 only. A tagged 128 kbps preview is generated automatically.</p>
+          <input id="b-audio" type="file" name="audio" accept=".wav,.mp3,.aif,.aiff,.flac,audio/*">
+          <% if (beat) { %><p class="small muted">Current: <%= [beat.master_wav && 'WAV', beat.master_mp3 && 'MP3'].filter(Boolean).join(' + ') || 'none' %><%= beat.preview_duration ? ` · ${u.formatDuration(beat.preview_duration)}` : '' %></p>
+            <% if (beat.preview_file) { %><audio controls preload="none" src="/media/<%= beat.preview_file %>" aria-label="Generated preview"></audio><% } %>
+          <% } %>
+        </div>
+        <div class="field">
+          <label for="b-art">Artwork (JPG, PNG or WebP)</label>
+          <p class="hint">Square images work best. Resized to 800×800 WebP.</p>
+          <input id="b-art" type="file" name="artwork" accept=".jpg,.jpeg,.png,.webp,image/*">
+          <% if (beat && beat.artwork) { %><img class="art-preview" src="/media/<%= beat.artwork %>" alt="Current artwork" width="120" height="120"><% } %>
+        </div>
+        <div class="field">
+          <label for="b-stems">Stems / trackouts (ZIP)</label>
+          <input id="b-stems" type="file" name="stems" accept=".zip,application/zip">
+          <% if (beat && beat.stems_zip) { %><p class="small muted">Stems uploaded. <label class="inline-check"><input type="checkbox" name="remove_stems" value="1"> Remove</label></p><% } %>
+        </div>
+      </fieldset>
+
+      <fieldset class="card stack">
+        <legend class="h3">Licenses for this beat</legend>
+        <% if (errors.licenses) { %><p class="error"><%= errors.licenses %></p><% } %>
+        <p class="hint">Leave the price blank to use the tier's default. Price and availability changes are recorded in the change log.</p>
+        <% if (!tiers.length) { %><p>No license tiers yet. <a href="/admin/licenses/new">Create one</a> first.</p><% } %>
+        <table class="data compact">
+          <thead><tr><th>Offer</th><th>License</th><th>Price (<%= currency %>)</th></tr></thead>
+          <tbody>
+          <% tiers.forEach(t => { const lv = licenseValues.find(l => l.license_id === t.id) || {}; const missing = beat ? t.fileList.filter(f => !beat[{mp3:'master_mp3',wav:'master_wav',stems:'stems_zip'}[f]]) : []; %>
+            <tr>
+              <td><input type="checkbox" id="lic-<%= t.id %>" name="lic_<%= t.id %>" value="1" <%= lv.enabled ? 'checked' : '' %> aria-label="Offer <%= t.name %>"></td>
+              <td><label for="lic-<%= t.id %>"><%= t.name %></label><% if (!t.active) { %> <span class="muted small">(tier inactive)</span><% } %>
+                <% if (beat && missing.length && lv.enabled) { %><br><span class="small warn-text">Needs: <%= missing.join(', ') %></span><% } %></td>
+              <td><input class="price-input" name="price_<%= t.id %>" inputmode="decimal" placeholder="<%= u.moneyInput(t.price_cents) %>" value="<%= lv.price_cents !== null && lv.price_cents !== undefined ? u.moneyInput(lv.price_cents) : '' %>" aria-label="<%= t.name %> price override"></td>
+            </tr>
+          <% }) %>
+          </tbody>
+        </table>
+      </fieldset>
+    </div>
+  </div>
+  <div class="form-actions">
+    <button class="btn btn-lg" type="submit" data-busy-text="Uploading and processing…"><%= beat ? 'Save changes' : 'Create beat (as draft)' %></button>
+    <a class="btn btn-ghost" href="/admin/beats">Cancel</a>
+  </div>
+</form>
+
+<% if (history.length) { %>
+<section class="card">
+  <h2 class="h3">Recent changes</h2>
+  <%- include('_change-table', { rows: history }) %>
+</section>
+<% } %>
+<%- include('_foot') %>

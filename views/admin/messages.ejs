@@ -1,0 +1,16 @@
+<%- include('_head') %>
+<div class="admin-title"><h1>Messages</h1></div>
+<% if (messages.length) { %>
+<ul class="message-list">
+<% messages.forEach(m => { %>
+  <li class="card <%= m.handled ? 'is-handled' : '' %>">
+    <div class="section-head">
+      <p><strong><%= m.subject || '(no subject)' %></strong><br><span class="muted small"><%= m.name %> · <a href="mailto:<%= m.email %>"><%= m.email %></a> · <%= u.formatDate(m.created_at) %></span></p>
+      <form method="post" action="/admin/messages/<%= m.id %>/handled"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="btn btn-ghost btn-sm"><%= m.handled ? 'Mark unread' : 'Mark handled' %></button></form>
+    </div>
+    <p class="pre-line"><%= m.body %></p>
+  </li>
+<% }) %>
+</ul>
+<% } else { %><div class="empty"><p>No messages yet.</p></div><% } %>
+<%- include('_foot') %>

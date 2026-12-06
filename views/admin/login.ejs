@@ -1,0 +1,13 @@
+<%- include('_head') %>
+<div class="login-box card">
+  <h1 class="h2"><%= siteName %> admin</h1>
+  <% if (error) { %><div class="notice notice-error" role="alert"><p><%= error %></p></div><% } %>
+  <form class="stack" method="post" action="/admin/login">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <input type="hidden" name="next" value="<%= next %>">
+    <div class="field"><label for="l-email">Email</label><input id="l-email" type="email" name="email" autocomplete="username" required value="<%= email %>" autofocus></div>
+    <div class="field"><label for="l-pass">Password</label><input id="l-pass" type="password" name="password" autocomplete="current-password" required></div>
+    <button class="btn" type="submit">Sign in</button>
+  </form>
+</div>
+<%- include('_foot') %>
