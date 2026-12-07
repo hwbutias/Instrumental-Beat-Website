@@ -68,10 +68,25 @@ All settings are environment variables; see [`.env.example`](.env.example).
    `checkout.session.expired`, then set `STRIPE_WEBHOOK_SECRET`.
    Locally: `stripe listen --forward-to localhost:3000/webhooks/stripe`.
 
-### Deploying
+### Deploying on Render
 
-Run with `NODE_ENV=production` behind a TLS-terminating proxy that sets `X-Forwarded-Proto`. Keep
-`DATA_DIR` on persistent storage. ffmpeg must be installed on the server.
+The repo includes a `Dockerfile` (Node 22 + ffmpeg) and a `render.yaml` blueprint with a 5 GB
+persistent disk at `/var/data`.
+
+1. In Render: **New → Blueprint**, pick this repository and branch.
+2. Fill in the prompted values: `ADMIN_EMAIL`, `ADMIN_PASSWORD` (12+ characters), and Stripe and SMTP
+   if you have them.
+3. No Stripe yet? Set `ALLOW_DEMO_PAYMENTS=true` to preview the site. A banner tells visitors that
+   payments are simulated. Turn it off once Stripe is set.
+4. `SEED_DEMO=true` fills an empty store with demo beats on first boot (takes about a minute). Set
+   it to `false` once you add your own catalog.
+5. Add the Stripe webhook at `https://YOUR-SERVICE.onrender.com/webhooks/stripe` (see above).
+
+Persistent disks need a paid instance (Starter). Vercel and other serverless hosts are not
+suitable: the database and uploads need a persistent disk, and previews need ffmpeg.
+
+Elsewhere: run with `NODE_ENV=production` behind a TLS-terminating proxy that sets
+`X-Forwarded-Proto`, keep `DATA_DIR` on persistent storage, and install ffmpeg.
 
 ## Project layout
 
