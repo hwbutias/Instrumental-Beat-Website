@@ -17,7 +17,9 @@ function int(v, d) {
 const config = {
   isProd,
   port: int(env.PORT, 3000),
-  baseUrl: (env.BASE_URL || `http://localhost:${int(env.PORT, 3000)}`).replace(/\/$/, ''),
+  baseUrl: (env.BASE_URL || env.RENDER_EXTERNAL_URL || `http://localhost:${int(env.PORT, 3000)}`).replace(/\/$/, ''),
+  allowDemoPayments: env.ALLOW_DEMO_PAYMENTS === 'true',
+  seedDemo: env.SEED_DEMO === 'true',
   sessionSecret: env.SESSION_SECRET || '',
   adminEmail: env.ADMIN_EMAIL || '',
   adminPassword: env.ADMIN_PASSWORD || '',
@@ -42,8 +44,8 @@ if (!config.sessionSecret) {
   if (isProd) throw new Error('SESSION_SECRET must be set in production.');
   config.sessionSecret = crypto.randomBytes(32).toString('hex');
 }
-if (isProd && !config.stripeSecretKey) {
-  throw new Error('STRIPE_SECRET_KEY must be set in production (the demo payment page is development-only).');
+if (isProd && !config.stripeSecretKey && !config.allowDemoPayments) {
+  throw new Error('STRIPE_SECRET_KEY must be set in production. To preview the site with fake payments, set ALLOW_DEMO_PAYMENTS=true.');
 }
 
 config.paths = {

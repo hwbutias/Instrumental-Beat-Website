@@ -126,6 +126,8 @@ router.post('/api/events', (req, res) => {
   res.status(204).end();
 });
 
+router.get('/healthz', (req, res) => res.type('text/plain').send('ok'));
+
 router.get('/robots.txt', (req, res) => {
   res.type('text/plain').send(
     ['User-agent: *', 'Disallow: /admin', 'Disallow: /checkout', 'Disallow: /orders/', 'Disallow: /download/', 'Disallow: /api/', '', `Sitemap: ${config.baseUrl}/sitemap.xml`, ''].join('\n')

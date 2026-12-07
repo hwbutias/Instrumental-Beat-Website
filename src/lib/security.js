@@ -19,7 +19,7 @@ function headers(req, res, next) {
 
 /** In production, force HTTPS (expects a TLS-terminating proxy that sets X-Forwarded-Proto). */
 function forceHttps(req, res, next) {
-  if (!config.isProd || req.secure) return next();
+  if (!config.isProd || req.secure || req.path === '/healthz') return next();
   return res.redirect(308, `https://${req.headers.host}${req.originalUrl}`);
 }
 

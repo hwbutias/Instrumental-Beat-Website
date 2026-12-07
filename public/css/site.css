@@ -325,3 +325,4 @@ input[type=range] { accent-color: var(--accent); height: 28px; cursor: pointer; 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important; }
 }
+.demo-banner { margin: 0; padding: .45rem 20px; text-align: center; font-size: .85rem; font-weight: 600; background: var(--warn); color: #1a1405; }

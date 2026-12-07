@@ -18,6 +18,7 @@
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
+  <% if (demoPayments) { %><p class="demo-banner">Demo store: checkout uses simulated payments and no money is taken.</p><% } %>
   <header class="site-header">
     <div class="wrap header-inner">
       <a class="brand" href="/" aria-label="<%= siteName %> home">

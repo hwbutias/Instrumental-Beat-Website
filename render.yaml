@@ -1,0 +1,40 @@
+# Render Blueprint: https://render.com/docs/blueprint-spec
+services:
+  - type: web
+    name: beat-store
+    runtime: docker
+    plan: starter            # persistent disks need a paid instance
+    healthCheckPath: /healthz
+    disk:
+      name: beat-data
+      mountPath: /var/data
+      sizeGB: 5
+    envVars:
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false            # at least 12 characters
+      - key: SITE_NAME
+        value: Night Owl Beats
+      - key: CURRENCY
+        value: usd
+      - key: STRIPE_SECRET_KEY
+        sync: false
+      - key: STRIPE_WEBHOOK_SECRET
+        sync: false
+      - key: ALLOW_DEMO_PAYMENTS
+        value: "false"         # "true" only to preview the site before Stripe is set up
+      - key: SEED_DEMO
+        value: "true"          # fill an empty store with demo beats on first boot
+      - key: SMTP_HOST
+        sync: false
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASS
+        sync: false
+      - key: MAIL_FROM
+        sync: false
+      - key: CONTACT_TO
+        sync: false
