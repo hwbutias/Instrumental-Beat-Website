@@ -326,3 +326,12 @@ input[type=range] { accent-color: var(--accent); height: 28px; cursor: pointer; 
   *, *::before, *::after { transition: none !important; animation: none !important; }
 }
 .demo-banner { margin: 0; padding: .45rem 20px; text-align: center; font-size: .85rem; font-weight: 600; background: var(--warn); color: #1a1405; }
+.pill { display: inline-block; font-size: .8rem; font-weight: 700; padding: .1rem .6rem; border-radius: 999px; border: 1px solid var(--border); }
+.pill-ok { color: var(--ok); border-color: rgba(79, 209, 139, .45); }
+@media print {
+  body { background: #fff; color: #000; padding: 0; }
+  .site-header, .site-footer, .player, .no-print, .skip-link, .demo-banner { display: none !important; }
+  .card { border-color: #ccc; background: #fff; }
+  .muted, .summary-lines dt { color: #444; }
+  a { color: #000; }
+}

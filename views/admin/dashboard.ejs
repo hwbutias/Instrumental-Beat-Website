@@ -12,10 +12,13 @@
     <div><dt>Preview starts per catalog visitor</dt><dd><%= fmt(metrics.previewsPerCatalogVisit) %></dd></div>
     <div><dt>Catalog → detail click-through</dt><dd><%= fmt(metrics.catalogToDetail, '%') %></dd></div>
     <div><dt>Detail → checkout conversion</dt><dd><%= fmt(metrics.detailToCheckout, '%') %></dd></div>
+    <div><dt>Purchase details → payment</dt><dd><%= fmt(metrics.purchaseDetailToCheckout, '%') %></dd></div>
     <div><dt>Checkout abandonment</dt><dd><%= fmt(metrics.abandonment, '%') %></dd></div>
     <div><dt>Download links used</dt><dd><%= fmt(metrics.deliveryRate, '%') %></dd></div>
     <div><dt>Searches / filter uses</dt><dd><%= metrics.searches %> / <%= metrics.filterUses %></dd></div>
     <div><dt>Mobile purchase completion</dt><dd><%= fmt(metrics.mobileCompletion, '%') %></dd></div>
+    <div><dt>AI art runs started / completed</dt><dd><%= metrics.aiStarts %> / <%= metrics.aiCompleted %></dd></div>
+    <div><dt>AI runs saved as a cover</dt><dd><%= fmt(metrics.aiSavedShare, '%') %></dd></div>
   </dl>
 </section>
 

@@ -1,5 +1,5 @@
 'use strict';
-const { test, before, after } = require('node:test');
+const { test, describe, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
@@ -143,6 +143,8 @@ test('catalog search, filters and sorting', async () => {
 test('checkout validates input, and unpaid orders release no downloads', async () => {
   const buyer = client();
   const t = await buyer.csrf('/beats/test-beat');
+  const summary = await (await buyer.req(`/checkout?beat=test-beat&license=${tierIds[0]}`)).text();
+  for (const re of [/Producer<\/dt><dd>Tester/, /Files included<\/dt><dd>MP3/, /Taxes &amp; fees<\/dt><dd>\$0\.00/, /Rights &amp; limits/, /No Content ID/, /1,000 copies/]) assert.match(summary, re);
   const bad = await buyer.post('/checkout', { beat: 'test-beat', license: String(tierIds[0]), email: 'nope' }, t);
   assert.equal(bad.status, 422);
   const ok = await buyer.post('/checkout', { beat: 'test-beat', license: String(tierIds[0]), email: 'Fan@Example.com', name: 'Ada Artist', country: 'Ghana', agree: 'yes' }, t);
@@ -178,10 +180,14 @@ test('paid order gets expiring, limited download links and a confirmation email'
   assert.equal(order.delivery_status, 'sent');
   const links = db.get().prepare('SELECT * FROM download_links WHERE order_id = ?').all(order.id);
   assert.deepEqual(links.map((l) => l.file_kind), ['mp3'], 'Basic tier delivers MP3 only, once');
-  assert.ok(fs.readdirSync(path.join(dataDir, 'outbox')).some((f) => f.includes('license')));
+  assert.ok(fs.readdirSync(path.join(dataDir, 'outbox')).some((f) => f.includes('Receipt')));
 
   const page = await (await buyer.req(`/orders/${accessToken}`)).text();
   assert.match(page, /You're licensed/);
+  for (const re of [/Order summary/, new RegExp(order.number), /Payment status/, />Paid</, /Purchase date/, /Files included/, /Taxes &amp; fees/, /Total paid/, /\$24\.99/, /10 downloads/]) assert.match(page, re);
+  const mailFile = fs.readdirSync(path.join(dataDir, 'outbox')).filter((f) => f.includes('Receipt')).pop();
+  const mailText = fs.readFileSync(path.join(dataDir, 'outbox', mailFile), 'utf8');
+  for (const re of [new RegExp(order.number), /Payment status: Paid/, /Files included: MP3/, /Total paid:\s+\$24\.99/, /\/download\//, /expires on/]) assert.match(mailText, re);
   const dl = await client().req(`/download/${links[0].token}`);
   assert.equal(dl.status, 200);
   assert.match(dl.headers.get('content-disposition'), /test-beat-tester-mp3\.mp3/);
@@ -243,4 +249,152 @@ test('admin dashboard shows metrics', async () => {
   assert.equal(res.status, 200);
   const html = await res.text();
   assert.match(html, /Completed purchases/);
+});
+
+test('buyers can get their order links re-sent without revealing whether an email has orders', async () => {
+  const c = client();
+  const t = await c.csrf('/orders/find');
+  const before = fs.readdirSync(path.join(dataDir, 'outbox')).length;
+  const known = await c.post('/orders/find', { email: 'ex@example.com' }, t);
+  const unknown = await c.post('/orders/find', { email: 'nobody@example.com' }, t);
+  assert.equal(known.status, 303);
+  assert.equal(unknown.status, 303);
+  assert.equal(known.headers.get('location'), unknown.headers.get('location'));
+  const after = fs.readdirSync(path.join(dataDir, 'outbox'));
+  assert.equal(after.length, before + 1, 'only the address with orders gets an email');
+});
+
+describe('AI cover art', () => {
+  const artgen = require('../src/lib/artgen');
+  const config = require('../src/config');
+  let artBeat;
+
+  async function generate(fields) {
+    const res = await admin.post(`/admin/beats/${artBeat}/art`, { prompt: 'Neon city at night, rain', style: 'neon', aspect: 'square', ...fields }, adminToken);
+    if (res.status === 303) await artgen.start.lastJob;
+    return res;
+  }
+  const latest = () => artgen.forBeat(artBeat, 1)[0];
+
+  before(async () => {
+    // A fresh beat with uploaded artwork, so we can check it is preserved.
+    const png = path.join(dataDir, 'art.png');
+    execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-f', 'lavfi', '-i', 'color=c=red:s=300x300', '-frames:v', '1', png]);
+    const form = new FormData();
+    for (const [k, v] of Object.entries({ title: 'Art Beat', producer: 'Tester', genre: 'Lo-fi' })) form.append(k, v);
+    form.append('artwork', new Blob([fs.readFileSync(png)], { type: 'image/png' }), 'art.png');
+    const res = await admin.req(`/admin/beats?_csrf=${encodeURIComponent(adminToken)}`, { method: 'POST', body: form });
+    assert.equal(res.status, 303);
+    artBeat = Number(res.headers.get('location').match(/beats\/(\d+)/)[1]);
+  });
+
+  test('page explains limits, fees and usage rights before generating', async () => {
+    const html = await (await admin.req(`/admin/beats/${artBeat}/art`)).text();
+    for (const re of [/Before you generate/, /Limit:/, /Cost:/, /Usage rights:/, /Nothing goes public automatically/]) assert.match(html, re);
+  });
+
+  test('generates private variations, then saves one only after confirmation', async () => {
+    assert.equal((await generate()).status, 303);
+    const g = latest();
+    assert.equal(g.status, 'done');
+    assert.equal(g.imageList.length, config.ai.variations);
+    const imgUrl = `/admin/beats/${artBeat}/art/${g.id}/image/0`;
+    assert.equal((await admin.req(imgUrl)).status, 200);
+    assert.equal((await client().req(imgUrl)).status, 302, 'generated images need admin sign-in');
+    assert.equal((await client().req(`/media/${g.imageList[0]}`)).status, 404, 'not public before confirmation');
+    assert.match((await admin.req(`${imgUrl}?download=1`)).headers.get('content-disposition'), /attachment/);
+
+    const original = db.get().prepare('SELECT artwork FROM beats WHERE id = ?').get(artBeat).artwork;
+    // Without the explicit confirmation nothing changes.
+    await admin.post(`/admin/beats/${artBeat}/art/${g.id}/use/1`, {}, adminToken);
+    assert.equal(db.get().prepare('SELECT artwork FROM beats WHERE id = ?').get(artBeat).artwork, original);
+    const confirmPage = await (await admin.req(`/admin/beats/${artBeat}/art/${g.id}/use/1`)).text();
+    assert.match(confirmPage, /uploaded artwork is kept/);
+    assert.equal((await admin.post(`/admin/beats/${artBeat}/art/${g.id}/use/1`, { confirm: 'yes' }, adminToken)).status, 303);
+    const beat = db.get().prepare('SELECT * FROM beats WHERE id = ?').get(artBeat);
+    assert.notEqual(beat.artwork, original);
+    assert.equal(beat.artwork_source, 'generated');
+    assert.equal(beat.artwork_original, original);
+    assert.equal((await client().req(`/media/${beat.artwork}`)).status, 200);
+    assert.equal((await client().req(`/media/${original}`)).status, 200, 'original file kept');
+
+    // Restore the upload.
+    await admin.post(`/admin/beats/${artBeat}/art/restore`, {}, adminToken);
+    const restored = db.get().prepare('SELECT * FROM beats WHERE id = ?').get(artBeat);
+    assert.equal(restored.artwork, original);
+    assert.equal(restored.artwork_source, 'upload');
+    assert.ok(db.get().prepare("SELECT 1 FROM change_log WHERE entity_id = ? AND field = 'artwork'").get(artBeat));
+  });
+
+  test('non-square images can be downloaded but not used as the cover', async () => {
+    await generate({ aspect: 'landscape' });
+    const g = latest();
+    assert.equal(g.status, 'done');
+    const res = await admin.post(`/admin/beats/${artBeat}/art/${g.id}/use/0`, { confirm: 'yes' }, adminToken);
+    assert.equal(res.status, 400);
+  });
+
+  test('content-policy blocks and failures are reported with retry', async () => {
+    await generate({ prompt: 'something nsfw' });
+    assert.equal(latest().status, 'blocked');
+    assert.match(await (await admin.req(`/admin/beats/${artBeat}/art`)).text(), /Blocked by content policy/);
+
+    const real = artgen.providers.demo.generate;
+    artgen.providers.demo.generate = async () => { throw new Error('Provider timed out'); };
+    try { await generate(); } finally { artgen.providers.demo.generate = real; }
+    const failed = latest();
+    assert.equal(failed.status, 'failed');
+    const html = await (await admin.req(`/admin/beats/${artBeat}/art`)).text();
+    assert.match(html, /Generation failed/);
+    assert.match(html, /Retry/);
+    const retry = await admin.post(`/admin/beats/${artBeat}/art/${failed.id}/retry`, {}, adminToken);
+    assert.equal(retry.status, 303);
+    await artgen.start.lastJob;
+    assert.equal(latest().status, 'done');
+  });
+
+  test('validation and the daily limit', async () => {
+    assert.equal((await admin.post(`/admin/beats/${artBeat}/art`, { prompt: '', style: 'neon', aspect: 'square' }, adminToken)).status, 422);
+    assert.equal((await admin.post(`/admin/beats/${artBeat}/art`, { prompt: 'ok prompt', style: 'nope', aspect: 'square' }, adminToken)).status, 422);
+    const limit = config.ai.dailyLimit;
+    config.ai.dailyLimit = 1;
+    try {
+      const res = await admin.post(`/admin/beats/${artBeat}/art`, { prompt: 'Neon city', style: 'neon', aspect: 'square' }, adminToken);
+      assert.equal(res.status, 422);
+      assert.match(await res.text(), /daily limit/);
+    } finally { config.ai.dailyLimit = limit; }
+  });
+
+  test('OpenAI adapter sends the prompt and maps moderation errors', async () => {
+    const realFetch = global.fetch;
+    const key = config.ai.openaiApiKey;
+    config.ai.openaiApiKey = 'sk-test';
+    let sent;
+    try {
+      global.fetch = async (url, opts) => {
+        sent = { url, body: JSON.parse(opts.body), auth: opts.headers.Authorization };
+        return new Response(JSON.stringify({ data: [{ b64_json: Buffer.from('img').toString('base64') }, { b64_json: Buffer.from('img2').toString('base64') }] }), { status: 200 });
+      };
+      const imgs = await artgen.providers.openai.generate({ prompt: 'Sunset', style: 'vintage', aspect: 'portrait', n: 2 });
+      assert.equal(imgs.length, 2);
+      assert.equal(sent.url, 'https://api.openai.com/v1/images/generations');
+      assert.equal(sent.auth, 'Bearer sk-test');
+      assert.equal(sent.body.size, '1024x1536');
+      assert.equal(sent.body.n, 2);
+      assert.match(sent.body.prompt, /Sunset.*vinyl/);
+
+      global.fetch = async () => new Response(JSON.stringify({ error: { code: 'moderation_blocked', message: 'Rejected by the safety system' } }), { status: 400 });
+      await assert.rejects(artgen.providers.openai.generate({ prompt: 'x', style: 'neon', aspect: 'square', n: 1 }), artgen.PolicyError);
+    } finally {
+      global.fetch = realFetch;
+      config.ai.openaiApiKey = key;
+    }
+  });
+
+  test('dashboard reports AI and purchase-detail metrics', async () => {
+    const html = await (await admin.req('/admin')).text();
+    assert.match(html, /AI art runs started \/ completed/);
+    assert.match(html, /AI runs saved as a cover/);
+    assert.match(html, /Purchase details → payment/);
+  });
 });

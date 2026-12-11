@@ -97,6 +97,39 @@ router.post('/checkout/demo/:token', noindex, async (req, res, next) => {
   } catch (e) { next(e); }
 });
 
+/* Buyers without an account get their order links re-sent by email. */
+const lookups = new Map();
+function lookupLimited(key) {
+  const now = Date.now();
+  const list = (lookups.get(key) || []).filter((t) => now - t < 60 * 60 * 1000);
+  list.push(now);
+  lookups.set(key, list);
+  return list.length > 5;
+}
+
+router.get('/orders/find', noindex, (req, res) => {
+  res.locals.meta.title = `Find your order | ${config.siteName}`;
+  res.render('order-find', { email: '', error: null, sent: req.query.sent === '1' });
+});
+
+router.post('/orders/find', noindex, async (req, res, next) => {
+  try {
+    const email = str(req.body.email, 254).toLowerCase();
+    res.locals.meta.title = `Find your order | ${config.siteName}`;
+    if (!isEmail(email)) {
+      res.status(422);
+      return res.render('order-find', { email, error: 'Enter the email address you used at checkout.', sent: false });
+    }
+    if (lookupLimited(req.ip) || lookupLimited(email)) {
+      res.status(429);
+      return res.render('order-find', { email, error: 'Too many requests. Please wait an hour and try again, or contact us.', sent: false });
+    }
+    // Same response whether or not orders exist, so this can't be used to probe emails.
+    await orders.sendOrderLinks(email).catch((e) => console.error('[orders/find]', e.message));
+    res.redirect(303, '/orders/find?sent=1');
+  } catch (e) { next(e); }
+});
+
 router.get('/orders/:token', noindex, async (req, res, next) => {
   try {
     let order = orders.byToken(req.params.token);
@@ -110,7 +143,7 @@ router.get('/orders/:token', noindex, async (req, res, next) => {
     }
     const beat = catalog.byId(order.beat_id);
     res.locals.meta.title = `Order ${order.number} | ${config.siteName}`;
-    res.render('order', { order, beat, links: order.status === 'paid' ? orders.links(order.id) : [] });
+    res.render('order', { order, beat, links: order.status === 'paid' ? orders.links(order.id) : [], licenseLines: orders.licenseLines });
   } catch (e) { next(e); }
 });
 

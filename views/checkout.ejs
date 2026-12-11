@@ -41,7 +41,7 @@
         <label for="c-agree">I have read and accept the <strong><%= tier.name %></strong> terms listed here and the <a href="/licenses" target="_blank" rel="noopener">license terms</a> and <a href="/terms" target="_blank" rel="noopener">terms of service</a>.</label>
         <% if (errors.agree) { %><p class="error" id="c-agree-err"><%= errors.agree %></p><% } %>
       </div>
-      <button class="btn btn-lg" type="submit" data-busy-text="Redirecting to secure payment…">Pay <%= money(tier.effective_price) %> securely</button>
+      <button class="btn btn-lg" type="submit" data-busy-text="Redirecting to secure payment…"><%= automaticTax ? 'Continue to secure payment' : `Pay ${money(tier.effective_price)} securely` %></button>
       <p class="muted small">
         <% if (demoPayments) { %>
           <strong>Demo mode:</strong> no real payment provider is configured, so you will see a test payment page.
@@ -61,11 +61,18 @@
         </div>
       </div>
       <dl class="summary-lines">
-        <div><dt>License</dt><dd><%= tier.name %></dd></div>
-        <div class="total"><dt>Total</dt><dd><%= money(tier.effective_price) %></dd></div>
+        <div><dt>Beat</dt><dd><%= beat.title %></dd></div>
+        <div><dt>Producer</dt><dd><%= beat.producer %></dd></div>
+        <div><dt>License</dt><dd><%= tier.name %><%= tier.exclusive ? ' (exclusive)' : '' %></dd></div>
+        <div><dt>Files included</dt><dd><%= tier.fileList.map(f => ({ mp3: 'MP3', wav: 'WAV', stems: 'Stems' })[f] || f).join(', ') %></dd></div>
+        <div><dt>Price</dt><dd><%= money(tier.effective_price) %></dd></div>
+        <div><dt>Taxes &amp; fees</dt><dd><%= automaticTax ? 'Calculated at payment' : money(0) %></dd></div>
+        <div class="total"><dt><%= automaticTax ? 'Total before tax' : 'Total' %></dt><dd><%= money(tier.effective_price) %></dd></div>
       </dl>
-      <h3 class="terms-sub">What you get</h3>
+      <p class="muted small"><%= automaticTax ? 'Any sales tax or VAT for your location is added on the payment page before you pay.' : 'No taxes or extra fees are added. The total above is what you pay.' %></p>
+      <h3 class="terms-sub">Rights &amp; limits</h3>
       <%- include('partials/tier-terms', { tier }) %>
+      <p class="muted small">After payment you get <%= tier.fileList.length === 1 ? 'a download link' : 'download links' %> by email and on your order page. Each link allows <%= downloadMax %> downloads and expires after <%= downloadDays %> days.</p>
       <% if (tier.exclusive) { %>
         <p class="notice small">Exclusive purchase: the beat is taken off sale once your payment completes. Earlier non-exclusive licensees keep their existing rights.</p>
       <% } %>

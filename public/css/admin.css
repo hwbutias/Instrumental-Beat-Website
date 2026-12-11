@@ -48,3 +48,30 @@ audio { width: 100%; margin-top: .5rem; }
 .login-box { max-width: 400px; margin: 10vh auto; }
 @media (max-width: 900px) { .admin-cols, .field-row { grid-template-columns: 1fr; } }
 .pre-line { white-space: pre-line; }
+
+.crumbs { font-size: .9rem; color: var(--muted); margin-bottom: 1rem; }
+.art-layout { display: grid; grid-template-columns: minmax(320px, 460px) 1fr; gap: 20px; align-items: start; }
+.choice-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: .5rem; }
+.choice { display: flex; gap: .5rem; align-items: flex-start; padding: .55rem .7rem; border: 1px solid var(--border); border-radius: var(--radius-sm); cursor: pointer; font-weight: 400; }
+.choice:has(input:checked) { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+.choice:has(input:focus-visible) { outline: 3px solid var(--focus); outline-offset: 2px; }
+.cover-compare { display: flex; gap: 1rem; align-items: center; }
+.cover-compare img { border-radius: var(--radius-sm); object-fit: cover; }
+.cover-compare.large { gap: 1.5rem; flex-wrap: wrap; margin-bottom: 1rem; }
+.cover-compare figure { margin: 0; }
+.cover-compare .arrow { font-size: 2rem; color: var(--muted); }
+.small-fallback { width: 160px; height: 160px; border-radius: var(--radius-sm); font-size: 3rem; }
+.big-fallback { width: 320px; height: 320px; border-radius: var(--radius-sm); }
+.gen-head p { margin: 0; }
+.gen-prompt { font-weight: 600; }
+.gen-progress { display: flex; gap: .75rem; align-items: center; padding: 1rem 0; }
+.spinner { width: 22px; height: 22px; border-radius: 50%; border: 3px solid var(--border); border-top-color: var(--accent); animation: spin 0.9s linear infinite; flex: none; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.gen-grid { list-style: none; padding: 0; margin: 1rem 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; }
+.gen-grid li { display: flex; flex-direction: column; gap: .5rem; }
+.gen-grid img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: var(--radius-sm); border: 2px solid transparent; background: var(--surface-2); }
+.gen-grid.aspect-landscape img { aspect-ratio: 3 / 2; }
+.gen-grid.aspect-portrait img { aspect-ratio: 2 / 3; }
+.gen-grid li.is-saved img { border-color: var(--ok); }
+.gen-actions { display: flex; gap: .4rem; flex-wrap: wrap; }
+@media (max-width: 1000px) { .art-layout { grid-template-columns: 1fr; } }

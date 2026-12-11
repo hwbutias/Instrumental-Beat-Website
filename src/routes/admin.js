@@ -10,6 +10,7 @@ const audio = require('../lib/audio');
 const catalog = require('../lib/catalog');
 const orders = require('../lib/orders');
 const events = require('../lib/events');
+const artgen = require('../lib/artgen');
 const { str, slugify, parseTags, intOrNull, parseMoney, isEmail, token, KEYS } = require('../lib/util');
 
 const router = express.Router();
@@ -145,7 +146,11 @@ async function processUploads(req, beat) {
     changes.preview_duration = preview.duration;
     changes.waveform = JSON.stringify(preview.waveform);
   }
-  if (files.artwork) changes.artwork = await audio.processArtwork(files.artwork[0].path);
+  if (files.artwork) {
+    changes.artwork = await audio.processArtwork(files.artwork[0].path);
+    changes.artwork_source = 'upload';
+    changes.artwork_original = null; // a fresh upload supersedes any kept original
+  }
   if (files.stems) {
     const name = `stems-${token(12)}.zip`;
     fs.copyFileSync(files.stems[0].path, path.join(config.paths.private, name));
@@ -153,7 +158,7 @@ async function processUploads(req, beat) {
   }
   // Remove replaced files.
   if (beat) {
-    for (const [col, dir] of [['master_mp3', config.paths.private], ['master_wav', config.paths.private], ['preview_file', config.paths.media], ['artwork', config.paths.media], ['stems_zip', config.paths.private]]) {
+    for (const [col, dir] of [['master_mp3', config.paths.private], ['master_wav', config.paths.private], ['preview_file', config.paths.media], ['artwork', config.paths.media], ['artwork_original', config.paths.media], ['stems_zip', config.paths.private]]) {
       if (col in changes && beat[col] && beat[col] !== changes[col]) audio.removeFile(dir, beat[col]);
     }
   }
@@ -317,6 +322,108 @@ router.post('/beats/:id/status', (req, res, next) => {
     .run(target, target, beat.id);
   logChange(req.admin.email, 'beat', beat.id, 'status', beat.status, target);
   res.redirect(303, `/admin/beats/${beat.id}?saved=1`);
+});
+
+/* ---------- AI cover art ---------- */
+
+function loadBeat(req, res, next) {
+  const beat = catalog.byId(Number(req.params.id));
+  if (!beat) return next('route');
+  req.beat = beat;
+  next();
+}
+
+function renderArt(req, res, { values = {}, errors = {}, status = 200 } = {}) {
+  const beat = req.beat;
+  const generations = artgen.forBeat(beat.id);
+  const latest = generations[0];
+  res.status(status);
+  res.locals.meta.title = `Cover art: ${beat.title} | Admin`;
+  res.render('admin/art', {
+    beat,
+    generations,
+    pending: generations.some((g) => g.status === 'queued' || g.status === 'running'),
+    values: {
+      prompt: values.prompt ?? latest?.prompt ?? `${beat.mood} ${beat.genre.toLowerCase()} cover for a beat called "${beat.title}"`,
+      style: values.style ?? latest?.style ?? 'abstract',
+      aspect: values.aspect ?? latest?.aspect ?? 'square',
+    },
+    errors,
+    styles: artgen.STYLES,
+    aspects: artgen.ASPECTS,
+    maxPrompt: artgen.MAX_PROMPT,
+    usage: artgen.usage(),
+    done: req.query.done,
+  });
+}
+
+router.get('/beats/:id/art', loadBeat, (req, res) => {
+  const refine = req.query.refine ? artgen.byId(Number(req.query.refine)) : null;
+  renderArt(req, res, { values: refine && refine.beat_id === req.beat.id ? refine : {} });
+});
+
+router.post('/beats/:id/art', loadBeat, (req, res) => {
+  const values = { prompt: str(req.body.prompt, artgen.MAX_PROMPT + 50), style: str(req.body.style, 30), aspect: str(req.body.aspect, 30) };
+  const errors = artgen.validate(values);
+  if (Object.keys(errors).length) return renderArt(req, res, { values, errors, status: 422 });
+  artgen.start({ beatId: req.beat.id, ...values, adminEmail: req.admin.email, visitor: req.visitorId });
+  res.redirect(303, `/admin/beats/${req.beat.id}/art#results`);
+});
+
+router.post('/beats/:id/art/:gen/retry', loadBeat, (req, res, next) => {
+  const g = artgen.byId(Number(req.params.gen));
+  if (!g || g.beat_id !== req.beat.id) return next();
+  const values = { prompt: g.prompt, style: g.style, aspect: g.aspect };
+  const errors = artgen.validate(values);
+  if (Object.keys(errors).length) return renderArt(req, res, { values, errors, status: 422 });
+  artgen.start({ beatId: req.beat.id, ...values, adminEmail: req.admin.email, visitor: req.visitorId });
+  res.redirect(303, `/admin/beats/${req.beat.id}/art#results`);
+});
+
+// Live status for the progress indicator.
+router.get('/beats/:id/art/:gen/status', loadBeat, (req, res, next) => {
+  const g = artgen.byId(Number(req.params.gen));
+  if (!g || g.beat_id !== req.beat.id) return next();
+  res.json({ status: g.status, error: g.error, images: g.imageList.length });
+});
+
+// Admin-only image delivery: generated art is never public until confirmed.
+router.get('/beats/:id/art/:gen/image/:index', loadBeat, (req, res, next) => {
+  const g = artgen.byId(Number(req.params.gen));
+  if (!g || g.beat_id !== req.beat.id) return next();
+  const file = artgen.imagePath(g, Number(req.params.index));
+  if (!file || !fs.existsSync(file)) return next();
+  if (req.query.download === '1') {
+    return res.download(file, `${slugify(req.beat.title)}-cover-${g.id}-${Number(req.params.index) + 1}.webp`);
+  }
+  res.setHeader('Cache-Control', 'private, max-age=3600');
+  res.sendFile(file);
+});
+
+// Step 1 of saving: show the current cover next to the chosen image.
+router.get('/beats/:id/art/:gen/use/:index', loadBeat, (req, res, next) => {
+  const g = artgen.byId(Number(req.params.gen));
+  const index = Number(req.params.index);
+  if (!g || g.beat_id !== req.beat.id || g.status !== 'done' || !g.imageList[index]) return next();
+  res.locals.meta.title = `Confirm cover: ${req.beat.title} | Admin`;
+  res.render('admin/art-confirm', { beat: req.beat, g, index });
+});
+
+// Step 2: the admin confirms, and only now does the image become public.
+router.post('/beats/:id/art/:gen/use/:index', loadBeat, async (req, res, next) => {
+  try {
+    const g = artgen.byId(Number(req.params.gen));
+    const index = Number(req.params.index);
+    if (!g || g.beat_id !== req.beat.id || g.status !== 'done') return next();
+    if (req.body.confirm !== 'yes') return res.redirect(303, `/admin/beats/${req.beat.id}/art/${g.id}/use/${index}`);
+    await artgen.saveAsCover(g, index, req.beat, req.admin.email, req.visitorId);
+    res.redirect(303, `/admin/beats/${req.beat.id}/art?done=saved`);
+  } catch (e) { next(e); }
+});
+
+router.post('/beats/:id/art/restore', loadBeat, (req, res) => {
+  artgen.restoreOriginal(req.beat, req.admin.email);
+  res.redirect(303, `/admin/beats/${req.beat.id}/art?done=restored`);
 });
 
 /* ---------- License tiers ---------- */

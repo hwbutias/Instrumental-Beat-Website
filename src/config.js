@@ -35,6 +35,18 @@ const config = {
   },
   mailFrom: env.MAIL_FROM || 'no-reply@example.com',
   contactTo: env.CONTACT_TO || env.ADMIN_EMAIL || '',
+  stripeAutomaticTax: env.STRIPE_AUTOMATIC_TAX === 'true',
+  ai: {
+    // 'demo' renders abstract placeholder art locally with ffmpeg (free, no AI).
+    // 'openai' uses the OpenAI Images API and needs OPENAI_API_KEY.
+    provider: env.AI_IMAGE_PROVIDER || (env.OPENAI_API_KEY ? 'openai' : 'demo'),
+    openaiApiKey: env.OPENAI_API_KEY || '',
+    model: env.AI_IMAGE_MODEL || 'gpt-image-1',
+    quality: env.AI_IMAGE_QUALITY || 'medium',
+    variations: Math.min(4, Math.max(1, int(env.AI_VARIATIONS, 4))),
+    dailyLimit: int(env.AI_DAILY_LIMIT, 20), // generation runs per 24 hours, across all beats
+    costPerImageCents: env.AI_COST_PER_IMAGE_CENTS !== undefined ? int(env.AI_COST_PER_IMAGE_CENTS, 0) : null,
+  },
   downloadLinkDays: int(env.DOWNLOAD_LINK_DAYS, 30),
   downloadMaxCount: int(env.DOWNLOAD_MAX_COUNT, 10),
   dataDir: path.resolve(env.DATA_DIR || path.join(__dirname, '..', 'data')),
@@ -53,6 +65,7 @@ config.paths = {
   media: path.join(config.dataDir, 'media'), // public: previews + artwork
   private: path.join(config.dataDir, 'private'), // never served directly: masters, stems
   tmp: path.join(config.dataDir, 'tmp'),
+  generated: path.join(config.dataDir, 'private', 'generated'), // AI art awaiting confirmation; admin-only
   outbox: path.join(config.dataDir, 'outbox'),
 };
 for (const p of Object.values(config.paths)) {

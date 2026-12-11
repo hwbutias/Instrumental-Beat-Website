@@ -5,50 +5,59 @@
       <svg class="success-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11"/><path d="M7 12.5l3.2 3.2L17 9"/></svg>
       <div>
         <h1>You're licensed. Thank you!</h1>
-        <p class="lead">Order <strong><%= order.number %></strong>. A confirmation with these links was sent to <strong><%= order.email %></strong>.</p>
+        <p class="lead">Payment received for order <strong><%= order.number %></strong>. A receipt with your download links was sent to <strong><%= order.email %></strong>.</p>
       </div>
     </div>
+    <section class="card" aria-labelledby="sum-h">
+      <h2 id="sum-h">Order summary</h2>
+      <dl class="summary-lines">
+        <div><dt>Order number</dt><dd><%= order.number %></dd></div>
+        <div><dt>Purchase date</dt><dd><%= u.formatDate(order.paid_at) %></dd></div>
+        <div><dt>Payment status</dt><dd><span class="pill pill-ok"><%= order.statusLabel %></span></dd></div>
+        <div><dt>Beat</dt><dd><%= order.beat_title %></dd></div>
+        <div><dt>Producer</dt><dd><%= beat ? beat.producer : settings.producer_name %></dd></div>
+        <div><dt>License</dt><dd><%= order.license_name %><%= order.license.exclusive ? ' (exclusive)' : '' %></dd></div>
+        <div><dt>Licensee</dt><dd><%= order.name %><%= order.artist_name ? ` (p/k/a ${order.artist_name})` : '' %></dd></div>
+        <div><dt>Files included</dt><dd><%= (order.license.files || []).map(f => u.FILE_LABELS[f] || f).join(', ') %></dd></div>
+        <div><dt>Price</dt><dd><%= u.formatMoney(order.price_cents, order.currency) %></dd></div>
+        <div><dt>Taxes &amp; fees</dt><dd><%= u.formatMoney(order.tax_cents || 0, order.currency) %></dd></div>
+        <div class="total"><dt>Total paid</dt><dd><%= u.formatMoney(order.paidTotal, order.currency) %></dd></div>
+      </dl>
+      <p class="button-row no-print"><button class="btn btn-ghost btn-sm" type="button" data-print>Print or save receipt</button></p>
+    </section>
+
     <section class="card" aria-labelledby="dl-h">
       <h2 id="dl-h">Your downloads</h2>
-      <% if (links.length) { %>
+      <% const activeLinks = links.filter(l => !l.revoked); %>
+      <% if (activeLinks.length) { %>
+      <p class="small">Each link allows <strong><%= activeLinks[0].max_downloads %> downloads</strong> and expires on <strong><%= u.formatDay(activeLinks[0].expires_at) %></strong>. Save your files somewhere safe.</p>
       <ul class="download-list">
-        <% links.forEach(l => { const usable = !l.revoked && !l.expired && !l.exhausted; %>
+        <% activeLinks.forEach(l => { const usable = !l.expired && !l.exhausted; %>
         <li>
           <div>
             <p class="strong"><%= l.label %></p>
             <p class="muted small">
-              <% if (l.revoked) { %>Link replaced or revoked<% } else if (l.expired) { %>Expired<% } else if (l.exhausted) { %>Download limit reached<% } else { %>
+              <% if (l.expired) { %>Expired on <%= u.formatDay(l.expires_at) %><% } else if (l.exhausted) { %>Download limit reached<% } else { %>
                 <%= l.max_downloads - l.download_count %> of <%= l.max_downloads %> downloads left · expires <%= u.formatDay(l.expires_at) %>
               <% } %>
             </p>
           </div>
-          <% if (usable) { %><a class="btn" href="/download/<%= l.token %>" download>Download</a><% } %>
+          <% if (usable) { %><a class="btn" href="/download/<%= l.token %>" download>Download</a><% } else { %><a class="btn btn-ghost" href="/contact">Request new link</a><% } %>
         </li>
         <% }) %>
       </ul>
       <% } else { %>
         <p>Your files are being prepared. We'll email you as soon as they're ready.</p>
       <% } %>
-      <p class="muted small">Bookmark this page: it's your private link to your files and license. Lost access? <a href="/contact">Contact us</a> with your order number.</p>
+      <p class="muted small">Bookmark this page: it's your private receipt link. We sent the same details to <%= order.email %>. Lost access? <a href="/orders/find">Get your order links again</a>.</p>
     </section>
+
     <section class="card" aria-labelledby="lic-h">
-      <h2 id="lic-h">Your license</h2>
-      <dl class="summary-lines">
-        <div><dt>Beat</dt><dd><%= order.beat_title %><%= beat ? ` by ${beat.producer}` : '' %></dd></div>
-        <div><dt>License</dt><dd><%= order.license_name %></dd></div>
-        <div><dt>Licensee</dt><dd><%= order.name %><%= order.artist_name ? ` (p/k/a ${order.artist_name})` : '' %></dd></div>
-        <div><dt>Date</dt><dd><%= u.formatDate(order.paid_at) %></dd></div>
-        <div class="total"><dt>Paid</dt><dd><%= u.formatMoney(order.price_cents, order.currency) %></dd></div>
-      </dl>
-      <% const L = order.license; %>
+      <h2 id="lic-h">Your license: rights &amp; limits</h2>
+      <% const lines = licenseLines(order.license); %>
       <ul class="checklist">
-        <li><%= L.copies_limit === null ? 'Unlimited' : Number(L.copies_limit).toLocaleString('en-US') %> copies / sales</li>
-        <li><%= L.streams_limit === null ? 'Unlimited' : Number(L.streams_limit).toLocaleString('en-US') %> audio streams</li>
-        <li><%= L.music_videos === null ? 'Unlimited music videos' : L.music_videos === 0 ? 'No monetized music videos' : `${L.music_videos} monetized music video${L.music_videos === 1 ? '' : 's'}` %></li>
-        <li class="<%= L.radio ? '' : 'no' %>"><%= L.radio ? 'Radio broadcasting rights' : 'No radio broadcasting' %></li>
-        <li class="<%= L.live_performances ? '' : 'no' %>"><%= L.live_performances ? 'For-profit live performances' : 'No for-profit live performances' %></li>
-        <% (L.rights || []).forEach(r => { %><li><%= r %></li><% }) %>
-        <% (L.restrictions || []).forEach(r => { %><li class="no"><%= r %></li><% }) %>
+        <% lines.rights.forEach(r => { %><li><%= r %></li><% }) %>
+        <% lines.restrictions.forEach(r => { %><li class="no"><%= r %></li><% }) %>
       </ul>
       <p class="muted small">Credit the producer as “Prod. by <%= beat ? beat.producer : settings.producer_name %>”. These are the terms that applied when you bought; later changes to our prices or tiers don't affect your license.</p>
     </section>

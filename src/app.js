@@ -52,6 +52,9 @@ function createApp() {
     res.locals.meta = { title: config.siteName, description: settings.tagline, canonical: config.baseUrl + req.path, noindex: false };
     res.locals.currency = config.currency.toUpperCase();
     res.locals.demoPayments = payments.provider === 'demo';
+    res.locals.downloadMax = config.downloadMaxCount;
+    res.locals.downloadDays = config.downloadLinkDays;
+    res.locals.automaticTax = payments.provider === 'stripe' && config.stripeAutomaticTax;
     next();
   });
 

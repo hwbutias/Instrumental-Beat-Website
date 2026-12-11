@@ -101,6 +101,7 @@
   ui.volume.addEventListener('input', () => { audio.volume = Number(ui.volume.value); localStorage.setItem('beat-volume', audio.volume); });
 
   document.addEventListener('click', (e) => {
+    if (e.target.closest('[data-print]')) { window.print(); return; }
     const btn = e.target.closest('[data-play]');
     if (btn) { e.preventDefault(); toggle(dataFrom(btn)); return; }
     const wave = e.target.closest('[data-waveform-for]');

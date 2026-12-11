@@ -58,7 +58,8 @@
           <label for="b-art">Artwork (JPG, PNG or WebP)</label>
           <p class="hint">Square images work best. Resized to 800×800 WebP.</p>
           <input id="b-art" type="file" name="artwork" accept=".jpg,.jpeg,.png,.webp,image/*">
-          <% if (beat && beat.artwork) { %><img class="art-preview" src="/media/<%= beat.artwork %>" alt="Current artwork" width="120" height="120"><% } %>
+          <% if (beat && beat.artwork) { %><img class="art-preview" src="/media/<%= beat.artwork %>" alt="Current artwork" width="120" height="120"><% if (beat.artwork_source === 'generated') { %><p class="small muted">AI-generated cover<%= beat.artwork_original ? ' (uploaded original kept)' : '' %></p><% } %><% } %>
+          <% if (beat) { %><p><a class="btn btn-ghost btn-sm" href="/admin/beats/<%= beat.id %>/art">✨ Generate cover art with AI</a></p><% } else { %><p class="small muted">Save the beat first to generate cover art with AI.</p><% } %>
         </div>
         <div class="field">
           <label for="b-stems">Stems / trackouts (ZIP)</label>

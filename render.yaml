@@ -28,6 +28,8 @@ services:
         value: "false"         # "true" only to preview the site before Stripe is set up
       - key: SEED_DEMO
         value: "true"          # fill an empty store with demo beats on first boot
+      - key: OPENAI_API_KEY
+        sync: false          # optional: real AI cover art (otherwise the free demo generator)
       - key: SMTP_HOST
         sync: false
       - key: SMTP_USER

@@ -1,0 +1,115 @@
+<%- include('_head') %>
+<nav class="crumbs" aria-label="Breadcrumb"><a href="/admin/beats">Beats</a> / <a href="/admin/beats/<%= beat.id %>"><%= beat.title %></a> / <span aria-current="page">Cover art</span></nav>
+<div class="admin-title"><h1>Generate cover art</h1></div>
+<% if (done === 'saved') { %><div class="notice notice-success" role="status"><p>New cover saved<%= ['published', 'sold'].includes(beat.status) ? ' and now showing on the beat page' : '' %>. Your uploaded artwork is kept and can be restored below.</p></div><% } %>
+<% if (done === 'restored') { %><div class="notice notice-success" role="status"><p>Uploaded artwork restored.</p></div><% } %>
+
+<div class="art-layout">
+  <div class="stack">
+    <section class="card current-cover" aria-labelledby="cc-h">
+      <h2 class="h3" id="cc-h">Current cover</h2>
+      <div class="cover-compare">
+        <% if (beat.artwork) { %><img src="/media/<%= beat.artwork %>" alt="Current cover of <%= beat.title %>" width="160" height="160"><% } else { %><div class="art-fallback small-fallback" aria-hidden="true"><%= beat.title.slice(0, 1) %></div><% } %>
+        <div>
+          <p class="small"><%= beat.artwork ? (beat.artwork_source === 'generated' ? 'AI-generated cover' : 'Uploaded artwork') : 'No artwork yet' %></p>
+          <% if (beat.artwork_source === 'generated') { %>
+            <form method="post" action="/admin/beats/<%= beat.id %>/art/restore">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+              <button class="btn btn-ghost btn-sm" data-confirm="<%= beat.artwork_original ? 'Restore the uploaded artwork?' : 'Remove the AI cover? The beat will have no artwork.' %>"><%= beat.artwork_original ? 'Restore uploaded artwork' : 'Remove AI cover' %></button>
+            </form>
+            <% if (beat.artwork_original) { %><p class="small muted">Your original upload is kept.</p><% } %>
+          <% } %>
+        </div>
+      </div>
+    </section>
+
+    <form class="card stack" method="post" action="/admin/beats/<%= beat.id %>/art" novalidate>
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <h2 class="h3">Describe the artwork</h2>
+      <% if (Object.keys(errors).length) { %>
+        <div class="notice notice-error" role="alert" tabindex="-1" data-focus><ul><% Object.values(errors).forEach(m => { %><li><%= m %></li><% }) %></ul></div>
+      <% } %>
+      <div class="field <%= errors.prompt ? 'has-error' : '' %>">
+        <label for="a-prompt">Prompt</label>
+        <p class="hint" id="a-prompt-hint">Describe the scene, mood and colors. Avoid real people, brands, logos and text; covers come out without lettering.</p>
+        <textarea id="a-prompt" name="prompt" rows="4" maxlength="<%= maxPrompt %>" aria-describedby="a-prompt-hint" required><%= values.prompt %></textarea>
+      </div>
+      <fieldset class="field <%= errors.style ? 'has-error' : '' %>">
+        <legend>Style</legend>
+        <div class="choice-grid">
+          <% Object.entries(styles).forEach(([k, s]) => { %>
+            <label class="choice"><input type="radio" name="style" value="<%= k %>" <%= values.style === k ? 'checked' : '' %>> <%= s.label %></label>
+          <% }) %>
+        </div>
+      </fieldset>
+      <fieldset class="field <%= errors.aspect ? 'has-error' : '' %>">
+        <legend>Aspect ratio</legend>
+        <div class="choice-grid">
+          <% Object.entries(aspects).forEach(([k, a]) => { %>
+            <label class="choice"><input type="radio" name="aspect" value="<%= k %>" <%= values.aspect === k ? 'checked' : '' %>> <span><%= a.label %><br><span class="muted small"><%= a.note %><%= a.cover ? '' : ' · download only' %></span></span></label>
+          <% }) %>
+        </div>
+      </fieldset>
+
+      <div class="notice small" id="art-terms">
+        <h3 class="h4">Before you generate</h3>
+        <ul>
+          <li><strong>Generator:</strong> <%= usage.provider %><%= usage.isAi ? '' : '. This is the free built-in demo: it makes abstract placeholder art from your prompt\'s colors and is not AI. Add an image-provider key to switch to real AI generation.' %></li>
+          <li><strong>Each run:</strong> <%= usage.variations %> variation<%= usage.variations === 1 ? '' : 's' %>.</li>
+          <li><strong>Limit:</strong> <%= usage.dailyLimit %> runs per 24 hours; <strong><%= usage.remaining %></strong> left today.</li>
+          <li><strong>Cost:</strong> <% if (usage.costPerRunCents) { %>about <%= money(usage.costPerImageCents) %> per image (<%= money(usage.costPerRunCents) %> per run), billed by <%= usage.provider %> to the account whose key is configured. Retries and regenerations are new runs.<% } else { %>free.<% } %></li>
+          <li><strong>Usage rights:</strong> <% if (usage.isAi) { %>generated images may be used commercially as your cover art under the provider's terms, but they may not be protected by copyright and can resemble existing work. Don't ask for real people, brands or other artists' covers.<% } else { %>demo images are yours to use without restriction.<% } %></li>
+          <li><strong>Nothing goes public automatically.</strong> Images stay private here until you confirm one as the cover.</li>
+        </ul>
+      </div>
+      <button class="btn btn-lg" type="submit" <%= usage.remaining <= 0 || pending ? 'disabled' : '' %> data-busy-text="Starting…">Generate <%= usage.variations %> image<%= usage.variations === 1 ? '' : 's' %></button>
+      <% if (pending) { %><p class="small muted">A generation is already running for this beat.</p><% } %>
+    </form>
+  </div>
+
+  <section id="results" aria-labelledby="res-h" class="stack">
+    <h2 class="h3" id="res-h">Results</h2>
+    <% if (!generations.length) { %><div class="empty"><p>Your generated images will appear here.</p></div><% } %>
+    <% generations.forEach(g => { %>
+    <article class="card gen" data-gen="<%= g.id %>" data-status="<%= g.status %>" data-status-url="/admin/beats/<%= beat.id %>/art/<%= g.id %>/status">
+      <header class="gen-head">
+        <p class="gen-prompt">“<%= g.prompt %>”</p>
+        <p class="muted small"><%= g.styleLabel %> · <%= g.aspectInfo.label %> · <%= u.formatDate(g.created_at) %></p>
+      </header>
+      <% if (g.status === 'queued' || g.status === 'running') { %>
+        <div class="gen-progress" role="status" aria-live="polite">
+          <span class="spinner" aria-hidden="true"></span>
+          <span>Generating <%= usage.variations %> image<%= usage.variations === 1 ? '' : 's' %>… this usually takes <%= usage.isAi ? '20–60' : 'a few' %> seconds. The page updates by itself.</span>
+          <span class="elapsed muted small" aria-hidden="true"></span>
+        </div>
+      <% } else if (g.status === 'blocked') { %>
+        <div class="notice notice-warn"><p><strong>Blocked by content policy.</strong> <%= g.error %> Rephrase the prompt (avoid violent, sexual or hateful content, real people and trademarks) and try again.</p>
+          <a class="btn btn-ghost btn-sm" href="/admin/beats/<%= beat.id %>/art?refine=<%= g.id %>#a-prompt">Edit prompt</a></div>
+      <% } else if (g.status === 'failed') { %>
+        <div class="notice notice-error"><p><strong>Generation failed.</strong> <%= g.error %></p>
+          <div class="button-row">
+            <form method="post" action="/admin/beats/<%= beat.id %>/art/<%= g.id %>/retry"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="btn btn-sm" <%= usage.remaining <= 0 ? 'disabled' : '' %>>Retry</button></form>
+            <a class="btn btn-ghost btn-sm" href="/admin/beats/<%= beat.id %>/art?refine=<%= g.id %>#a-prompt">Edit prompt</a>
+          </div></div>
+      <% } else { %>
+        <ul class="gen-grid aspect-<%= g.aspect %>">
+          <% g.imageList.forEach((img, i) => { const src = `/admin/beats/${beat.id}/art/${g.id}/image/${i}`; %>
+          <li class="<%= g.saved_index === i ? 'is-saved' : '' %>">
+            <img src="<%= src %>" alt="Variation <%= i + 1 %> for “<%= g.prompt %>”" loading="lazy">
+            <div class="gen-actions">
+              <% if (g.aspectInfo.cover) { %><a class="btn btn-sm" href="/admin/beats/<%= beat.id %>/art/<%= g.id %>/use/<%= i %>"><%= g.saved_index === i ? 'Saved ✓' : 'Use as cover' %></a><% } %>
+              <a class="btn btn-ghost btn-sm" href="<%= src %>?download=1" download>Download</a>
+            </div>
+          </li>
+          <% }) %>
+        </ul>
+        <div class="button-row">
+          <form method="post" action="/admin/beats/<%= beat.id %>/art/<%= g.id %>/retry"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="btn btn-ghost btn-sm" <%= usage.remaining <= 0 || pending ? 'disabled' : '' %>>Regenerate</button></form>
+          <a class="btn btn-ghost btn-sm" href="/admin/beats/<%= beat.id %>/art?refine=<%= g.id %>#a-prompt">Refine prompt</a>
+        </div>
+      <% } %>
+    </article>
+    <% }) %>
+  </section>
+</div>
+<%- include('_foot') %>

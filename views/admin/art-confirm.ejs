@@ -1,0 +1,27 @@
+<%- include('_head') %>
+<nav class="crumbs" aria-label="Breadcrumb"><a href="/admin/beats/<%= beat.id %>"><%= beat.title %></a> / <a href="/admin/beats/<%= beat.id %>/art">Cover art</a> / <span aria-current="page">Confirm</span></nav>
+<div class="admin-title"><h1>Use this image as the cover?</h1></div>
+<div class="cover-compare large">
+  <figure>
+    <% if (beat.artwork) { %><img src="/media/<%= beat.artwork %>" alt="Current cover" width="320" height="320"><% } else { %><div class="art-fallback big-fallback" aria-hidden="true"><%= beat.title.slice(0, 1) %></div><% } %>
+    <figcaption class="muted small">Current<%= beat.artwork ? (beat.artwork_source === 'generated' ? ' (AI cover)' : ' (uploaded)') : ': none' %></figcaption>
+  </figure>
+  <span class="arrow" aria-hidden="true">→</span>
+  <figure>
+    <img src="/admin/beats/<%= beat.id %>/art/<%= g.id %>/image/<%= index %>" alt="New cover: variation <%= index + 1 %>" width="320" height="320">
+    <figcaption class="muted small">New</figcaption>
+  </figure>
+</div>
+<div class="notice">
+  <ul>
+    <li><%= ['published', 'sold'].includes(beat.status) ? 'This beat is live: the new cover appears on the site as soon as you confirm.' : 'This beat isn\'t published yet, so the cover goes public when you publish it.' %></li>
+    <% if (beat.artwork && beat.artwork_source === 'upload') { %><li>Your uploaded artwork is kept, and you can restore it at any time.</li><% } %>
+    <% if (beat.artwork_source === 'generated') { %><li>This replaces the current AI cover<%= beat.artwork_original ? '; your original upload is still kept' : '' %>.</li><% } %>
+  </ul>
+</div>
+<form method="post" class="button-row">
+  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+  <button class="btn btn-lg" name="confirm" value="yes" data-busy-text="Saving…">Confirm and use as cover</button>
+  <a class="btn btn-ghost" href="/admin/beats/<%= beat.id %>/art">Cancel</a>
+</form>
+<%- include('_foot') %>

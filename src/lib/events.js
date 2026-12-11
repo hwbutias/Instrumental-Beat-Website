@@ -3,7 +3,7 @@ const db = require('../db');
 
 const TYPES = new Set([
   'catalog_view', 'search', 'filter', 'preview_start', 'detail_view', 'checkout_view',
-  'checkout_start', 'download',
+  'checkout_start', 'download', 'ai_generation_start', 'ai_generation_complete', 'ai_cover_saved',
 ]);
 
 function track(type, { beatId = null, visitor = null, meta = null } = {}) {
@@ -43,6 +43,10 @@ function metrics(days = 30) {
     previewsPerCatalogVisit: catalogVisits ? Math.round((count('preview_start') / catalogVisits) * 100) / 100 : null,
     catalogToDetail: pct(visitors('detail_view'), catalogVisits),
     detailToCheckout: pct(visitors('checkout_start'), visitors('detail_view')),
+    purchaseDetailToCheckout: pct(visitors('checkout_start'), visitors('checkout_view')),
+    aiStarts: count('ai_generation_start'),
+    aiCompleted: count('ai_generation_complete'),
+    aiSavedShare: pct(count('ai_cover_saved'), count('ai_generation_complete')),
     ordersCreated: orderStats.created || 0,
     purchases: orderStats.paid || 0,
     revenue: orderStats.revenue || 0,

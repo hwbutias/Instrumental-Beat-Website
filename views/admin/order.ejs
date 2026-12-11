@@ -10,7 +10,9 @@
       <div><dt>Country</dt><dd><%= order.country %></dd></div>
       <div><dt>Beat</dt><dd><a href="/admin/beats/<%= order.beat_id %>"><%= order.beat_title %></a><%= beat && beat.status === 'sold' ? ' (sold)' : '' %></dd></div>
       <div><dt>License</dt><dd><%= order.license_name %><%= order.license.exclusive ? ' (exclusive)' : '' %></dd></div>
-      <div><dt>Total</dt><dd><%= u.formatMoney(order.price_cents, order.currency) %></dd></div>
+      <div><dt>Price</dt><dd><%= u.formatMoney(order.price_cents, order.currency) %></dd></div>
+      <div><dt>Taxes &amp; fees</dt><dd><%= u.formatMoney(order.tax_cents || 0, order.currency) %></dd></div>
+      <div><dt>Total paid</dt><dd><%= order.status === 'paid' || order.status === 'refunded' ? u.formatMoney(order.paidTotal, order.currency) : '—' %></dd></div>
       <div><dt>Created</dt><dd><%= u.formatDate(order.created_at) %></dd></div>
       <div><dt>Paid</dt><dd><%= order.paid_at ? u.formatDate(order.paid_at) : '—' %></dd></div>
       <div><dt>Provider</dt><dd><%= order.payment_provider %> <span class="muted small"><%= order.payment_ref || '' %></span></dd></div>

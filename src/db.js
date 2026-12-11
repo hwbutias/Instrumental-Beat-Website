@@ -136,6 +136,24 @@ CREATE TABLE IF NOT EXISTS messages (
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
+CREATE TABLE IF NOT EXISTS art_generations (
+  id INTEGER PRIMARY KEY,
+  beat_id INTEGER NOT NULL REFERENCES beats(id) ON DELETE CASCADE,
+  prompt TEXT NOT NULL,
+  style TEXT NOT NULL,
+  aspect TEXT NOT NULL,
+  provider TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'queued'
+    CHECK (status IN ('queued','running','done','failed','blocked')),
+  error TEXT,
+  images TEXT NOT NULL DEFAULT '[]',   -- file names in data/private/generated
+  saved_index INTEGER,                 -- which variation became the cover, if any
+  admin_email TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  finished_at TEXT
+);
+CREATE INDEX IF NOT EXISTS art_generations_beat ON art_generations(beat_id, id);
+
 CREATE TABLE IF NOT EXISTS events (
   id INTEGER PRIMARY KEY,
   type TEXT NOT NULL,
@@ -158,10 +176,22 @@ const DEFAULT_SETTINGS = {
 
 let db;
 
+/** Add columns introduced after the first release to existing databases. */
+function migrate(d) {
+  const has = (table, col) => d.prepare(`PRAGMA table_info(${table})`).all().some((c) => c.name === col);
+  if (!has('beats', 'artwork_source')) d.exec("ALTER TABLE beats ADD COLUMN artwork_source TEXT NOT NULL DEFAULT 'upload'");
+  if (!has('orders', 'tax_cents')) d.exec('ALTER TABLE orders ADD COLUMN tax_cents INTEGER NOT NULL DEFAULT 0');
+  if (!has('orders', 'total_cents')) d.exec('ALTER TABLE orders ADD COLUMN total_cents INTEGER');
+  if (!has('beats', 'artwork_original')) d.exec('ALTER TABLE beats ADD COLUMN artwork_original TEXT');
+  // Runs interrupted by a restart can never finish.
+  d.exec("UPDATE art_generations SET status = 'failed', error = 'Interrupted by a server restart. Please retry.' WHERE status IN ('queued','running')");
+}
+
 function open(file = config.paths.db) {
   db = new DatabaseSync(file);
   db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;');
   db.exec(SCHEMA);
+  migrate(db);
   const ins = db.prepare('INSERT OR IGNORE INTO settings(key, value) VALUES (?, ?)');
   for (const [k, v] of Object.entries(DEFAULT_SETTINGS)) ins.run(k, v);
   return db;

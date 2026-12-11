@@ -45,7 +45,24 @@ function create({ beat, tier, email, name, artistName, country, provider, mobile
 function hydrate(o) {
   if (!o) return o;
   try { o.license = JSON.parse(o.license_snapshot); } catch { o.license = {}; }
+  o.paidTotal = o.total_cents ?? o.price_cents + (o.tax_cents || 0);
+  o.statusLabel = { pending: 'Awaiting payment', paid: 'Paid', failed: 'Payment failed', canceled: 'Canceled', refunded: 'Refunded' }[o.status] || o.status;
   return o;
+}
+
+/** Plain-language lines describing a license snapshot (used on the order page and in email). */
+function licenseLines(L) {
+  const n = (v) => Number(v).toLocaleString('en-US');
+  const lines = [
+    `${L.copies_limit === null || L.copies_limit === undefined ? 'Unlimited' : n(L.copies_limit)} copies / sales`,
+    `${L.streams_limit === null || L.streams_limit === undefined ? 'Unlimited' : n(L.streams_limit)} audio streams`,
+    L.music_videos === null || L.music_videos === undefined ? 'Unlimited music videos' : L.music_videos === 0 ? 'No monetized music videos' : `${L.music_videos} monetized music video${L.music_videos === 1 ? '' : 's'}`,
+    L.radio ? 'Radio broadcasting rights' : 'No radio broadcasting',
+    L.live_performances ? 'For-profit live performances' : 'No for-profit live performances',
+    ...(L.rights || []),
+    ...(L.exclusive ? ['Exclusive: the beat is no longer sold to others'] : []),
+  ];
+  return { rights: lines, restrictions: L.restrictions || [] };
 }
 
 function byId(id) {
@@ -90,7 +107,7 @@ function createLinks(d, order, beat) {
  * Mark an order paid and create its download links. Idempotent: safe to call from
  * both the webhook and the success redirect.
  */
-async function fulfill(orderId, paymentRef) {
+async function fulfill(orderId, paymentRef, amounts = {}) {
   const result = db.tx((d) => {
     const order = byId(orderId);
     if (!order) throw new Error(`Order ${orderId} not found`);
@@ -99,8 +116,10 @@ async function fulfill(orderId, paymentRef) {
 
     const beat = d.prepare('SELECT * FROM beats WHERE id = ?').get(order.beat_id);
     const notes = [];
-    d.prepare("UPDATE orders SET status = 'paid', paid_at = datetime('now'), payment_ref = COALESCE(?, payment_ref) WHERE id = ?")
-      .run(paymentRef || null, order.id);
+    const tax = Number.isInteger(amounts.taxCents) ? amounts.taxCents : 0;
+    const total = Number.isInteger(amounts.totalCents) ? amounts.totalCents : order.price_cents + tax;
+    d.prepare("UPDATE orders SET status = 'paid', paid_at = datetime('now'), payment_ref = COALESCE(?, payment_ref), tax_cents = ?, total_cents = ? WHERE id = ?")
+      .run(paymentRef || null, tax, total, order.id);
     const missing = createLinks(d, order, beat);
     if (missing.length) notes.push(`Files missing at fulfilment: ${missing.join(', ')}. Upload them and regenerate links.`);
     d.prepare('UPDATE beats SET sales = sales + 1 WHERE id = ?').run(beat.id);
@@ -130,33 +149,71 @@ function markStatus(orderId, status) {
 
 async function sendConfirmation(order) {
   const settings = db.settings();
-  const ls = links(order.id);
+  const ls = links(order.id).filter((l) => !l.revoked);
+  const beat = db.get().prepare('SELECT producer FROM beats WHERE id = ?').get(order.beat_id);
   const orderUrl = `${config.baseUrl}/orders/${order.access_token}`;
-  const fileLines = ls.map((l) => `- ${l.label}: ${l.url}`).join('\n');
+  const { rights, restrictions } = licenseLines(order.license);
+  const fmt = (c) => formatMoney(c, order.currency);
+  const fileLabels = (order.license.files || []).map((f) => FILE_LABELS[f] || f);
+  const expires = ls[0] ? new Date(ls[0].expires_at.replace(' ', 'T') + 'Z').toUTCString().slice(5, 16) : null;
   const text = [
     `Hi ${order.name},`,
     '',
-    `Thanks for licensing "${order.beat_title}" from ${settings.producer_name}.`,
+    `Thanks for licensing "${order.beat_title}" from ${settings.producer_name}. Here is your receipt.`,
     '',
-    `Order: ${order.number}`,
-    `License: ${order.license_name}`,
-    `Total paid: ${formatMoney(order.price_cents, order.currency)}`,
+    'ORDER SUMMARY',
+    `Order number:   ${order.number}`,
+    `Purchase date:  ${order.paid_at ? order.paid_at.slice(0, 16) + ' UTC' : ''}`,
+    `Payment status: ${order.statusLabel}`,
+    `Beat:           ${order.beat_title}${beat ? ` by ${beat.producer}` : ''}`,
+    `License:        ${order.license_name}`,
+    `Licensee:       ${order.name}${order.artist_name ? ` (p/k/a ${order.artist_name})` : ''}`,
+    `Files included: ${fileLabels.join(', ')}`,
+    `Price:          ${fmt(order.price_cents)}`,
+    `Taxes & fees:   ${fmt(order.tax_cents || 0)}`,
+    `Total paid:     ${fmt(order.paidTotal)}`,
     '',
-    'Your downloads:',
-    fileLines || '- Your files are being prepared. We will email you as soon as they are ready.',
+    'YOUR RIGHTS',
+    ...rights.map((r) => `+ ${r}`),
+    ...restrictions.map((r) => `- ${r}`),
     '',
-    `Links expire after ${config.downloadLinkDays} days and allow ${config.downloadMaxCount} downloads each.`,
-    `View your order and license terms any time: ${orderUrl}`,
+    'DOWNLOADS',
+    ...(ls.length ? ls.map((l) => `${l.label}:\n  ${l.url}`) : ['Your files are being prepared. We will email you as soon as they are ready.']),
+    '',
+    expires
+      ? `Each link works for ${config.downloadMaxCount} downloads and expires on ${expires}. Save your files somewhere safe.`
+      : '',
+    `Your order page (receipt, license and downloads): ${orderUrl}`,
+    `Lost this email? Request your links again at ${config.baseUrl}/orders/find`,
     '',
     `Questions? Reply to this email or write to ${settings.contact_email}.`,
   ].join('\n');
   try {
-    await mail.send({ to: order.email, subject: `Your license for "${order.beat_title}" (${order.number})`, text, replyTo: settings.contact_email });
+    await mail.send({ to: order.email, subject: `Receipt and downloads: "${order.beat_title}" (${order.number})`, text, replyTo: settings.contact_email });
     db.get().prepare("UPDATE orders SET delivery_status = 'sent', delivered_at = datetime('now') WHERE id = ?").run(order.id);
   } catch (e) {
     console.error('[orders] confirmation email failed', e);
     db.get().prepare("UPDATE orders SET delivery_status = 'failed' WHERE id = ?").run(order.id);
   }
+}
+
+/** Email a buyer the links to all their paid orders. Silent when there are none. */
+async function sendOrderLinks(email) {
+  const list = db.get().prepare("SELECT * FROM orders WHERE email = ? AND status = 'paid' ORDER BY id DESC LIMIT 50").all(email);
+  if (!list.length) return 0;
+  const settings = db.settings();
+  const text = [
+    'Hi,',
+    '',
+    `Someone (hopefully you) asked for the order links for this email address at ${config.siteName}.`,
+    '',
+    ...list.map((o) => `${o.number}: "${o.beat_title}", ${o.license_name}, ${o.paid_at.slice(0, 10)}\n  ${config.baseUrl}/orders/${o.access_token}`),
+    '',
+    'Each page shows your receipt, license terms and download links.',
+    `If you didn't ask for this, you can ignore this email. Questions: ${settings.contact_email}`,
+  ].join('\n');
+  await mail.send({ to: email, subject: `Your ${config.siteName} orders`, text, replyTo: settings.contact_email });
+  return list.length;
 }
 
 /** Admin: revoke every existing link and issue fresh ones. */
@@ -176,5 +233,5 @@ function revokeLink(linkId) {
 
 module.exports = {
   FILE_COLUMNS, missingFiles, create, byId, byToken, byPaymentRef, setPaymentRef, links, fulfill,
-  markStatus, sendConfirmation, regenerateLinks, revokeLink,
+  markStatus, sendConfirmation, sendOrderLinks, licenseLines, regenerateLinks, revokeLink,
 };

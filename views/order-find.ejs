@@ -1,0 +1,22 @@
+<%- include('partials/head') %>
+<div class="wrap page narrow">
+  <h1>Find your order</h1>
+  <% if (sent) { %>
+    <div class="notice notice-success" role="status" tabindex="-1" data-focus>
+      <p>If we have paid orders for that address, we've emailed you a link to each one. It can take a few minutes to arrive; check your spam folder too.</p>
+    </div>
+  <% } else { %>
+    <p class="lead">Lost your confirmation email? Enter the address you used at checkout and we'll send you secure links to your receipts and downloads.</p>
+    <% if (error) { %><div class="notice notice-error" role="alert" tabindex="-1" data-focus><p><%= error %></p></div><% } %>
+    <form class="stack" method="post" action="/orders/find" novalidate>
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <div class="field <%= error ? 'has-error' : '' %>">
+        <label for="f-email">Email address</label>
+        <input id="f-email" type="email" name="email" autocomplete="email" required value="<%= email %>">
+      </div>
+      <button class="btn" type="submit">Email me my order links</button>
+    </form>
+  <% } %>
+  <p class="muted small">Still stuck? <a href="/contact">Contact us</a> with your order number (it starts with “NB-”).</p>
+</div>
+<%- include('partials/foot') %>

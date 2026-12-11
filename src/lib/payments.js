@@ -29,6 +29,7 @@ async function startCheckout(order, beat) {
       },
     }],
     metadata: { order_id: String(order.id), order_number: order.number },
+    ...(config.stripeAutomaticTax ? { automatic_tax: { enabled: true }, billing_address_collection: 'required' } : {}),
     payment_intent_data: { metadata: { order_id: String(order.id), order_number: order.number } },
     success_url: `${config.baseUrl}/orders/${order.access_token}?session_id={CHECKOUT_SESSION_ID}`,
     cancel_url: `${config.baseUrl}/checkout?beat=${encodeURIComponent(beat.slug)}&license=${order.license_id}&canceled=1`,
@@ -38,12 +39,16 @@ async function startCheckout(order, beat) {
   return session.url;
 }
 
+function amounts(session) {
+  return { taxCents: session.total_details?.amount_tax ?? 0, totalCents: session.amount_total ?? undefined };
+}
+
 /** Called on the success redirect so buyers see downloads even before the webhook lands. */
 async function confirmSession(order, sessionId) {
   if (!stripe || !sessionId || order.status === 'paid' || order.payment_ref !== sessionId) return order;
   const session = await stripe.checkout.sessions.retrieve(sessionId);
   if (session.payment_status === 'paid' && String(session.metadata?.order_id) === String(order.id)) {
-    return orders.fulfill(order.id, session.id);
+    return orders.fulfill(order.id, session.id, amounts(session));
   }
   return order;
 }
@@ -68,10 +73,10 @@ async function handleWebhook(rawBody, signature) {
   if (!orderId) return;
   switch (event.type) {
     case 'checkout.session.completed':
-      if (session.payment_status === 'paid') await orders.fulfill(orderId, session.id);
+      if (session.payment_status === 'paid') await orders.fulfill(orderId, session.id, amounts(session));
       break;
     case 'checkout.session.async_payment_succeeded':
-      await orders.fulfill(orderId, session.id);
+      await orders.fulfill(orderId, session.id, amounts(session));
       break;
     case 'checkout.session.async_payment_failed':
       orders.markStatus(orderId, 'failed');
@@ -84,4 +89,4 @@ async function handleWebhook(rawBody, signature) {
   }
 }
 
-module.exports = { provider, startCheckout, confirmSession, handleWebhook };
+module.exports = { provider, startCheckout, confirmSession, handleWebhook, amounts };
